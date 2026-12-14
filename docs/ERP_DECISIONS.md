@@ -1612,3 +1612,13 @@ navigation.
 - The app's server functions run in Vercel's Singapore region (sin1,
   vercel.json), where the Neon database is (ap-southeast-1). Before, they
   ran in the US (iad1) and every database call crossed the world.
+
+## D-063 Passwords and users locked (2026-12-14)
+
+- Nobody changes or resets a password and nobody deletes a user in the
+  ERP, not even an administrator (lib/auth/accountPolicy.js,
+  ACCOUNTS_LOCKED). The server refuses it (ACCOUNTS_LOCKED); the Profile
+  page and Administration → Users no longer offer it.
+- Passwords are set only from the owner's PC: npm run db:set-accounts
+  with an accounts file kept on that PC. Creating a user, editing names
+  and roles, and disabling or enabling a user still work.

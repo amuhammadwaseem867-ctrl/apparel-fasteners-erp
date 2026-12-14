@@ -1,3 +1,4 @@
+import { ACCOUNTS_LOCKED, ACCOUNTS_LOCKED_MESSAGE } from "../../lib/auth/accountPolicy.js";
 import { createHash } from "node:crypto";
 
 import { db } from "../core/database/client";
@@ -304,6 +305,7 @@ export async function changeUserPassword(
   newPassword: string,
   currentSessionId?: string | null,
 ) {
+  if (ACCOUNTS_LOCKED) throw new AppError(ACCOUNTS_LOCKED_MESSAGE, { code: "ACCOUNTS_LOCKED", status: 403 });
   if (!currentPassword) {
     throw new AppError("Current password is required.", {
       code: "PASSWORD_CURRENT_REQUIRED",

@@ -74,15 +74,14 @@ test("roles change permissions; disabled roles grant nothing and cannot be assig
   await expectCode(setRoleStatus(system.id, "DISABLED", ctx.admin.id), "ROLE_SYSTEM_LOCKED");
 });
 
-test("disabling a user or resetting a password ends that user's sessions", async () => {
+test("passwords are locked (D-063): no reset by an admin; disabling a user still ends their sessions", async () => {
   const user = await account("SES", [ctx.role.code]);
   const first = await loginUser({ email: user.email, password });
   assert.ok(await validateSessionToken(first.token));
 
-  await resetUserPassword(user.id, "NewSecret#2026pw", ctx.admin.id);
-  assert.equal(await validateSessionToken(first.token), null);
-  await expectCode(loginUser({ email: user.email, password }), "AUTH_INVALID");
-  const second = await loginUser({ email: user.email, password: "NewSecret#2026pw" });
+  await expectCode(resetUserPassword(user.id, "NewSecret#2026pw", ctx.admin.id), "ACCOUNTS_LOCKED");
+  assert.ok(await validateSessionToken(first.token), "a refused reset changes nothing");
+  const second = await loginUser({ email: user.email, password });
 
   await expectCode(setUserStatus(ctx.admin.id, "DISABLED", ctx.admin.id), "SELF_DISABLE");
   await setUserStatus(user.id, "DISABLED", ctx.admin.id);
@@ -126,17 +125,12 @@ test("administration changes are audited and searchable", async () => {
   assert.equal(log.entries[0].actorName, ctx.admin.name);
 });
 
-test("a test login can be deleted for good; not your own, and never the last active administrator", async () => {
+test("users cannot be deleted and nobody can change their own password (D-063)", async () => {
   const { deleteUserAccount } = await import("../../server/admin/admin.service.ts");
+  const { changeUserPassword } = await import("../../server/auth/auth.service.ts");
   const uiTest = await account("UIT", ["ADMIN"]);
-  await loginUser({ email: uiTest.email, password }, { ip: "127.0.0.1" }).catch(() => null);
-  await expectCode(deleteUserAccount(ctx.admin.id, ctx.admin.id), "SELF_DELETE");
-  const deleted = await deleteUserAccount(uiTest.id, ctx.admin.id);
-  assert.equal(deleted.email, uiTest.email);
-  await expectCode(deleteUserAccount(uiTest.id, ctx.admin.id), "USER_NOT_FOUND");
-  const [left] = await db.runtime().query(db.raw.sql`
-    select (select count(*) from erp_user_roles where "userId" = ${uiTest.id}::uuid)::text as roles,
-      (select count(*) from erp_user_sessions where "userId" = ${uiTest.id}::uuid)::text as sessions
-  `.returnsRow({ roles: "pg/text@1", sessions: "pg/text@1" }).build());
-  assert.deepEqual([left.roles, left.sessions], ["0", "0"]);
+  await expectCode(deleteUserAccount(uiTest.id, ctx.admin.id), "ACCOUNTS_LOCKED");
+  await expectCode(changeUserPassword(uiTest.id, password, "Another#2026pw", randomUUID()), "ACCOUNTS_LOCKED");
+  const session = await loginUser({ email: uiTest.email, password });
+  assert.ok(await validateSessionToken(session.token), "the account and its password are unchanged");
 });

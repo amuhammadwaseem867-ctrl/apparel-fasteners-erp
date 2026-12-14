@@ -11,6 +11,7 @@
 
 import { or } from "@prisma/orm-postgres/orm-client";
 
+import { ACCOUNTS_LOCKED, ACCOUNTS_LOCKED_MESSAGE } from "../../lib/auth/accountPolicy.js";
 import { recordAuditEvent } from "../auth/audit.service";
 import { createUser } from "../auth/auth.service";
 import { resolveUserAccess } from "../auth/authorization.service";
@@ -208,6 +209,7 @@ export async function setUserStatus(id: string, status: "ACTIVE" | "DISABLED", a
  * your own account, and never the last active administrator.
  */
 export async function deleteUserAccount(id: string, actorId: string) {
+  if (ACCOUNTS_LOCKED) throw new AppError(ACCOUNTS_LOCKED_MESSAGE, { code: "ACCOUNTS_LOCKED", status: 403 });
   if (!UUID.test(id)) userNotFound();
   if (id === actorId) throw new AppError("You cannot delete your own account.", { code: "SELF_DELETE", status: 409 });
   let email = "";
@@ -231,6 +233,7 @@ export async function deleteUserAccount(id: string, actorId: string) {
 
 /* An administrator sets a new password; the user's sessions end. */
 export async function resetUserPassword(id: string, password: string, actorId: string) {
+  if (ACCOUNTS_LOCKED) throw new AppError(ACCOUNTS_LOCKED_MESSAGE, { code: "ACCOUNTS_LOCKED", status: 403 });
   if (!UUID.test(id)) userNotFound();
   if (id === actorId) {
     throw new AppError("Change your own password from your profile.", { code: "SELF_RESET", status: 409 });

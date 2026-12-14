@@ -5,6 +5,7 @@ import { useState } from "react";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import InventoryPager from "@/components/inventory/InventoryPager";
+import { ACCOUNTS_LOCKED, ACCOUNTS_LOCKED_MESSAGE } from "@/lib/auth/accountPolicy";
 import { apiRequest } from "@/lib/api/client";
 import useApiData, { toQuery } from "@/lib/inventory/useApiData";
 
@@ -169,6 +170,7 @@ export default function UsersPage() {
       </header>
 
       {error && <p className="inv-dialog__error" role="alert">{error}</p>}
+      {ACCOUNTS_LOCKED && <p className="inv-state">{ACCOUNTS_LOCKED_MESSAGE}</p>}
       {notice && <p className="inv-state" role="status">{notice}</p>}
 
       <section className="inv-card">
@@ -209,9 +211,9 @@ export default function UsersPage() {
                     <td data-label="Status"><span className={`inv-badge inv-badge--${user.status === "ACTIVE" ? "good" : "danger"}`}>{user.status === "ACTIVE" ? "Active" : "Disabled"}</span></td>
                     <td data-label="Actions">
                       <button type="button" className="inv-text-button" onClick={() => setDialog({ type: "edit", user })}>Edit</button>{" "}
-                      <button type="button" className="inv-text-button" onClick={() => setDialog({ type: "password", user })}>Reset password</button>{" "}
-                      <button type="button" className="inv-text-button" onClick={() => toggle(user)}>{user.status === "ACTIVE" ? "Disable" : "Enable"}</button>{" "}
-                      <button type="button" className="inv-text-button inv-neg" onClick={() => remove(user)}>Delete</button>
+                      {!ACCOUNTS_LOCKED && <><button type="button" className="inv-text-button" onClick={() => setDialog({ type: "password", user })}>Reset password</button>{" "}</>}
+                      <button type="button" className="inv-text-button" onClick={() => toggle(user)}>{user.status === "ACTIVE" ? "Disable" : "Enable"}</button>{!ACCOUNTS_LOCKED && <>{" "}
+                      <button type="button" className="inv-text-button inv-neg" onClick={() => remove(user)}>Delete</button></>}
                     </td>
                   </tr>
                 ))}

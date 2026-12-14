@@ -1,5 +1,6 @@
 "use client";
 
+import { ACCOUNTS_LOCKED, ACCOUNTS_LOCKED_MESSAGE } from "@/lib/auth/accountPolicy";
 import { useEffect, useState } from "react";
 import {
   CheckCircle2,
@@ -223,10 +224,9 @@ export default function ProfilePage() {
             </div>
 
             <div>
-              <h2>Change Password</h2>
+              <h2>Password</h2>
               <p>
-                Changing your password signs out other active
-                sessions.
+                {ACCOUNTS_LOCKED ? "Set by the owner." : "Changing your password signs out other active sessions."}
               </p>
             </div>
           </div>
@@ -245,6 +245,12 @@ export default function ProfilePage() {
             </div>
           )}
 
+          {ACCOUNTS_LOCKED ? (
+            <div className="profile-alert profile-alert--error">
+              <AlertCircle size={17} />
+              <span>{ACCOUNTS_LOCKED_MESSAGE}</span>
+            </div>
+          ) : (
           <form
             className="profile-password-form"
             onSubmit={handlePasswordChange}
@@ -313,6 +319,7 @@ export default function ProfilePage() {
               )}
             </button>
           </form>
+          )}
         </section>
       </div>
     </main>
