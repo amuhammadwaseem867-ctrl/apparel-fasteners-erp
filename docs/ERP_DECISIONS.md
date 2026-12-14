@@ -1606,3 +1606,9 @@ navigation.
   invoice costing from the lines it keeps, with the current Costing
   rates, in batches; numbers, dates and customers stay. Use it after
   changing a rate (e.g. aluminium chain per meter).
+
+## D-062 Server next to the database (2026-12-14)
+
+- The app's server functions run in Vercel's Singapore region (sin1,
+  vercel.json), where the Neon database is (ap-southeast-1). Before, they
+  ran in the US (iad1) and every database call crossed the world.
