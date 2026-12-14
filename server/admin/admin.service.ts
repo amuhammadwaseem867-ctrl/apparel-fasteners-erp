@@ -202,6 +202,33 @@ export async function setUserStatus(id: string, status: "ACTIVE" | "DISABLED", a
   return getUserDetail(id);
 }
 
+/*
+ * Deletes a login for good, e.g. test accounts. Its roles and sessions go
+ * with it; what it entered stays (the audit log keeps who did what). Not
+ * your own account, and never the last active administrator.
+ */
+export async function deleteUserAccount(id: string, actorId: string) {
+  if (!UUID.test(id)) userNotFound();
+  if (id === actorId) throw new AppError("You cannot delete your own account.", { code: "SELF_DELETE", status: 409 });
+  let email = "";
+  await withAccessLock(async (tx) => {
+    const user = await tx.orm.public.User.where({ id }).first();
+    if (!user) userNotFound();
+    email = user.email;
+    const [admins] = (await tx.query(db.raw.sql`
+      select count(distinct u.id)::text as others from erp_users u
+      join erp_user_roles ur on ur."userId" = u.id join erp_roles r on r.id = ur."roleId"
+      where r.code in ('SUPER_ADMIN', 'ADMIN') and u.status = 'ACTIVE' and u.id <> ${id}::uuid
+    `.returnsRow({ others: "pg/text@1" }).build() as never)) as unknown as Array<{ others: string }>;
+    if (Number(admins.others) === 0) {
+      throw new AppError("This is the last active administrator; it cannot be deleted.", { code: "LAST_ADMIN", status: 409 });
+    }
+    await tx.query(db.raw.sql`delete from erp_users where id = ${id}::uuid returning id::text as id`.returnsRow({ id: "pg/text@1" }).build() as never);
+    await recordAuditEvent({ actorId, action: "USER_DELETED", entityType: "User", entityId: id, metadata: { email: user.email, name: user.name } }, tx);
+  });
+  return { id, email };
+}
+
 /* An administrator sets a new password; the user's sessions end. */
 export async function resetUserPassword(id: string, password: string, actorId: string) {
   if (!UUID.test(id)) userNotFound();

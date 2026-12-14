@@ -125,3 +125,18 @@ test("administration changes are audited and searchable", async () => {
   assert.ok(actions.includes("ROLE_CREATED") && actions.includes("ROLE_UPDATED") && actions.includes("ROLE_DISABLED"));
   assert.equal(log.entries[0].actorName, ctx.admin.name);
 });
+
+test("a test login can be deleted for good; not your own, and never the last active administrator", async () => {
+  const { deleteUserAccount } = await import("../../server/admin/admin.service.ts");
+  const uiTest = await account("UIT", ["ADMIN"]);
+  await loginUser({ email: uiTest.email, password }, { ip: "127.0.0.1" }).catch(() => null);
+  await expectCode(deleteUserAccount(ctx.admin.id, ctx.admin.id), "SELF_DELETE");
+  const deleted = await deleteUserAccount(uiTest.id, ctx.admin.id);
+  assert.equal(deleted.email, uiTest.email);
+  await expectCode(deleteUserAccount(uiTest.id, ctx.admin.id), "USER_NOT_FOUND");
+  const [left] = await db.runtime().query(db.raw.sql`
+    select (select count(*) from erp_user_roles where "userId" = ${uiTest.id}::uuid)::text as roles,
+      (select count(*) from erp_user_sessions where "userId" = ${uiTest.id}::uuid)::text as sessions
+  `.returnsRow({ roles: "pg/text@1", sessions: "pg/text@1" }).build());
+  assert.deepEqual([left.roles, left.sessions], ["0", "0"]);
+});

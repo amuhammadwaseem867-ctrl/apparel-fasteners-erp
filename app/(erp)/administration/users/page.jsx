@@ -142,6 +142,19 @@ export default function UsersPage() {
     }
   }
 
+  async function remove(user) {
+    if (!window.confirm(`Delete ${user.name} (${user.email}) for good? Their login is removed; what they entered stays.`)) return;
+    setError("");
+    setNotice("");
+    try {
+      await apiRequest(`/api/admin/users/${user.id}`, { method: "DELETE" });
+      setNotice(`${user.name} deleted.`);
+      users.reload();
+    } catch (cause) {
+      setError(cause.message);
+    }
+  }
+
   return (
     <main className="inv-page">
       <header className="inv-header">
@@ -197,7 +210,8 @@ export default function UsersPage() {
                     <td data-label="Actions">
                       <button type="button" className="inv-text-button" onClick={() => setDialog({ type: "edit", user })}>Edit</button>{" "}
                       <button type="button" className="inv-text-button" onClick={() => setDialog({ type: "password", user })}>Reset password</button>{" "}
-                      <button type="button" className="inv-text-button" onClick={() => toggle(user)}>{user.status === "ACTIVE" ? "Disable" : "Enable"}</button>
+                      <button type="button" className="inv-text-button" onClick={() => toggle(user)}>{user.status === "ACTIVE" ? "Disable" : "Enable"}</button>{" "}
+                      <button type="button" className="inv-text-button inv-neg" onClick={() => remove(user)}>Delete</button>
                     </td>
                   </tr>
                 ))}
