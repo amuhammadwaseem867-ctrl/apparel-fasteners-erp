@@ -1622,3 +1622,7 @@ navigation.
 - Passwords are set only from the owner's PC: npm run db:set-accounts
   with an accounts file kept on that PC. Creating a user, editing names
   and roles, and disabling or enabling a user still work.
+- Deleting logins is done only from the owner's PC: npm run
+  db:delete-users -- --disabled (every disabled user), --match="text" or
+  --emails=a,b; it lists them, backs up, asks for DELETE, and deletes in
+  one transaction, never leaving no active administrator.
