@@ -91,7 +91,7 @@ test("costing history (D-060): a saved quick costing is listed, prints its snaps
   assert.equal(again.saved[0].recordNumber, first.saved[0].recordNumber, "saving an invoice again replaces it, same number");
   const rows = await service.listCostingRecords({ search: `INV-${ref}` });
   assert.equal(rows.records.length, 1);
-  assert.deepEqual([rows.records[0].revenue, rows.records[0].notCostedRevenue], ["6000.00", "11000.00"], "tape is kept apart from the profit");
+  assert.deepEqual([rows.records[0].revenue, rows.records[0].notCostedRevenue], ["17000.00", "0.00"], "tape sold by KG is costed at the tape rate (D-066)");
   const record = await service.getCostingRecord(rows.records[0].id);
   assert.equal(record.data.invoice, true);
   assert.equal(record.data.recordNumber, first.saved[0].recordNumber);

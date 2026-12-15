@@ -1654,3 +1654,17 @@ navigation.
   replace them in Costing rates once a meter is weighed.
 - Rates saved before this get the defaults. Press "Recalculate with
   current rates" in Costing history to update saved invoice costings.
+
+## D-066 Fewer zero-cost lines (2026-12-15)
+
+- A zipper that names its chain ("with Customer Chain Roll", "(Use AF
+  Chain Roll and Stopper)", "Chain Roll From Customer") is a zipper, not
+  a chain roll sold: it gets its pin box / bottom stop, top stops,
+  sliders and packing.
+- A known gauge at the start of the name without "#" ("4.5 YG Auto Gap
+  Chain Roll") is read; a length ("5 Mtr Chain Roll") is not a gauge.
+- A chain roll counted in pieces with no size is a count of rolls.
+- Tape sold alone by KG (or meters) costs tape kg x tape price; pins sold
+  alone cost the (two-way) pin box set rate (#5 when no gauge is named).
+- Sliders sold alone (SS, logo, DA, man sliders) stay not costed: there
+  is no slider buy price. Plating jobs cost 0 while plating is 0.

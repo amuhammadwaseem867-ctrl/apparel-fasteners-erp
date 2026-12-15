@@ -146,7 +146,7 @@ test("invoice lines (D-060): aluminium chain, customer's slider or chain, chain 
   close(plating.materialCost, 100 * 4.873, 6);
   const parts = find("5 Open end Brass no-chain");
   assert.deepEqual(keys(parts), ["pin-box", "top-stop", "packing"], "Use AF pin box and stopper: only those are ours");
-  assert.deepEqual(order.skipped.map((row) => row.lineNo), [6], "loose sliders are not costed");
+  assert.deepEqual(order.skipped.map((row) => row.lineNo), [6], "loose sliders are not costed: no slider buy price");
 });
 
 test("dyeing and plating are not charged by default (owner, 2026-11-23): no such items, no cost", () => {
@@ -179,4 +179,31 @@ test("D-065: an aluminium chain roll is costed as tape + aluminium teeth, not re
 
   const zipper = costOrder([{ lineNo: 1, productName: "#5 Aluminum Zipper Close End", size: "7 Inch", finish: null, quantity: 100 }], rates, 0);
   assert.ok(zipper.sections[0].items.some((i) => i.key === "aluminium-chain"));
+});
+
+test("D-066: tape, sliders and pins sold alone; gauge without #; zipper with the customer's chain; roll count in pieces", () => {
+  const rates = DEFAULT_COSTING_RATES;
+  const g5 = rates.gauges.find((g) => g.gauge === "5");
+  const order = costOrder([
+    { lineNo: 1, productName: "#5 Tape White", size: null, finish: null, quantity: 100, unit: "KG" },
+    { lineNo: 2, productName: "4.5 SS Slider", size: null, finish: null, quantity: 1000, unit: "Pcs" },
+    { lineNo: 3, productName: "Two Way Pin", size: null, finish: null, quantity: 500, unit: "Pcs" },
+    { lineNo: 4, productName: "#5 Metal Zipper Open End Right insert wih Customer Chain Roll and Customer Slider Pin Box and Top Stop AF Use", size: "32 Inch", finish: null, quantity: 300 },
+    { lineNo: 5, productName: "#5 Aluminum Long Chain Rolls Y-Cut", size: null, finish: null, quantity: 10, unit: "Pcs" },
+    { lineNo: 6, productName: "4.5 YG Auto Gap Chain Roll", size: "20 Inch", finish: null, quantity: 100, unit: "Pcs" },
+    { lineNo: 7, productName: "Sliders", size: null, finish: null, quantity: 10, unit: "Pcs" },
+    { lineNo: 8, productName: "#5 Tape", size: null, finish: null, quantity: 5, unit: "Pcs" },
+  ], rates, 0);
+  const by = (end) => order.sections.find((s) => s.end === end);
+  assert.ok(Math.abs(by("Tape").materialCost - 100 * g5.tapePricePerKg) < 1e-9);
+  assert.equal(by("Slider"), undefined, "loose sliders are not costed");
+  assert.ok(Math.abs(by("Pin").materialCost - 500 * g5.twoWayPinBoxSetPerPc) < 1e-9);
+  const zipper = by("Open end");
+  assert.equal(zipper.chainSource, "no-chain");
+  assert.deepEqual(zipper.items.map((i) => i.key), ["pin-box", "top-stop", "packing"]);
+  const rolls = order.sections.find((s) => s.end === "Chain roll" && s.material === "Aluminium");
+  assert.equal(rolls.meters, 10 * g5.rollMeters);
+  assert.ok(order.sections.some((s) => s.end === "Chain roll" && s.gauge === "4.5"));
+  assert.deepEqual(order.skipped.map((row) => row.lineNo), [2, 7, 8], "loose sliders; tape without kg or meters");
+  assert.equal(order.sections.find((s) => s.end === "Chain roll" && s.gauge === "4.5").countUnit, "Pcs");
 });

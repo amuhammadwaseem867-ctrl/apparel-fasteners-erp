@@ -121,7 +121,9 @@ export type CostingLineInput = {
 /* "#5 Metal Zipper", "4.5# Y-Cut", "No. 5" -> "5"; null when no gauge is named. */
 export function gaugeOf(productName: string): string | null {
   const match = /#\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*#|\bno\.?\s*(\d+(?:\.\d+)?)/i.exec(productName);
-  const value = match?.[1] ?? match?.[2] ?? match?.[3];
+  // "4.5 YG Auto Gap Chain Roll", "4.5 SS Slider": a known gauge at the start, not a length ("5 Mtr").
+  const leading = /^\s*(3|4\.5|5|8|10)\s+(?!(m|mtr|mtrs|meters?|metres?|inch|in|cm|mm|kg|pcs|rolls?)\b)/i.exec(productName);
+  const value = match?.[1] ?? match?.[2] ?? match?.[3] ?? leading?.[1];
   return value ? String(Number(value)) : null;
 }
 
@@ -160,8 +162,11 @@ export const hasCustomerChain = (productName: string) => usesOnlyAfParts(product
 export const isPlainTeeth = (productName: string) => /plain|common/i.test(productName);
 export const isPlatingJob = (productName: string) => isChainRoll(productName) && /plating/i.test(productName);
 
-export type ZipperEnd = "Open end" | "Close end" | "2-way open end" | "Chain roll";
-export const endOf = (productName: string): ZipperEnd => (isChainRoll(productName) ? "Chain roll"
+export type ZipperEnd = "Open end" | "Close end" | "2-way open end" | "Chain roll" | "Tape" | "Slider" | "Pin";
+/* "Zipper ... with Customer Chain Roll", "(Use AF Chain Roll and Stopper)": a zipper that names its chain, not a chain roll sold. */
+const zipperNamingItsChain = (productName: string) => /\buse\s+af\b[^)]*chain/i.test(productName)
+  || (hasCustomerChain(productName) && /zip|open|close|\b(2|two)[\s-]*way\b/i.test(productName));
+export const endOf = (productName: string): ZipperEnd => (isChainRoll(productName) && !zipperNamingItsChain(productName) ? "Chain roll"
   : isTwoWay(productName) ? "2-way open end" : isOpenEnd(productName) ? "Open end" : "Close end");
 
 const unitKind = (unit: string | null | undefined) => {
@@ -192,7 +197,7 @@ export type CostedLine = CostingLineInput & {
   /* What we put in: "full", the customer's chain ("no-chain"), or plating only. */
   chainSource: "full" | "no-chain" | "plating-only";
   /* Pieces, or meters for a chain roll sold by the meter or roll. */
-  countUnit: "Pcs" | "Mtr";
+  countUnit: "Pcs" | "Mtr" | "Kg";
   sizeCm: number;
   cutCm: number;
   meters: number;
@@ -224,7 +229,7 @@ export type CostSection = {
   gauge: string;
   end: ZipperEnd;
   material: "Brass" | "Aluminium";
-  countUnit: "Pcs" | "Mtr";
+  countUnit: "Pcs" | "Mtr" | "Kg";
   chainSource: "full" | "no-chain" | "plating-only";
   customerSliders: number;
   pieces: number;
@@ -244,11 +249,44 @@ export type CostSection = {
 
 export type Skipped = { lineNo: number; productName: string; reason: string };
 
+/* Parts sold on their own (D-066): tape, sliders / pullers, pins. */
+const partOf = (productName: string): "Tape" | "Slider" | "Pin" | null => {
+  if (/zip|chain|courier|couier/i.test(productName)) return null;
+  if (/slider|puller/i.test(productName)) return "Slider";
+  if (/\bpins?\b/i.test(productName)) return "Pin";
+  if (/\btape\b/i.test(productName)) return "Tape";
+  return null;
+};
+
+function costPart(line: CostingLineInput, part: "Tape" | "Slider" | "Pin", gauge: string | null, rates: CostingRates, skip: (reason: string) => { skipped: Skipped }) {
+  // Pins cost the same for every gauge; with no gauge named, #5's rate is used.
+  const useGauge = gauge ?? (part === "Pin" ? "5" : null);
+  if (!useGauge) return skip(`No gauge (#4.5, #5 ...) on this ${part.toLowerCase()}, so no rate to cost it.`);
+  const gaugeRates = rates.gauges.find((item) => item.gauge === useGauge);
+  if (!gaugeRates) return skip(`No costing rates for #${useGauge}. Add them in Costing rates.`);
+  if (!(line.quantity > 0)) return skip("No quantity.");
+  const kind = unitKind(line.unit);
+  const isKg = /^(kg|kgs|kilo)/i.test((line.unit ?? "").trim());
+  if (part === "Tape" && !isKg && kind !== "meter") return skip("Tape without KG or meters: no way to cost it.");
+  const tapeKg = part === "Tape" ? (isKg ? line.quantity : line.quantity / gaugeRates.tapeMetersPerKg) : 0;
+  return {
+    line: {
+      ...line, gauge: useGauge, end: part, material: "Brass" as const, noSlider: true, chainSource: "full" as const,
+      countUnit: (part === "Tape" ? "Kg" : "Pcs") as CostedLine["countUnit"], sizeCm: 0, cutCm: 0, meters: 0, rolls: 0,
+      tapeKg, teethCm: 0, brassGramsPerZipper: 0, brassKg: 0, gapBrassKg: 0, plated: false,
+    },
+  };
+}
+
 export function costLine(line: CostingLineInput, rates: CostingRates): { line?: CostedLine; skipped?: Skipped } {
   const gauge = gaugeOf(line.productName);
   const skip = (reason: string) => ({ skipped: { lineNo: line.lineNo, productName: line.productName, reason } });
+  const part = partOf(line.productName);
+  // Loose sliders (SS, logo, DA, man sliders) differ too much from the puller rate: no buy price to cost them.
+  if (part === "Slider") return skip("Sliders sold alone: no slider buy price in Costing rates, so not costed.");
+  if (part) return costPart(line, part, gauge, rates, skip);
   if (!gauge) return skip("No zipper gauge (#4.5, #5 ...) in the item name.");
-  if (!/zip|chain/i.test(line.productName)) return skip("Not a zipper or chain roll (sliders, tape, pins are not costed).");
+  if (!/zip|chain/i.test(line.productName)) return skip("Not a zipper, chain roll, tape, slider or pin.");
   const gaugeRates = rates.gauges.find((item) => item.gauge === gauge);
   if (!gaugeRates) return skip(`No costing rates for #${gauge}. Add them in Costing rates.`);
   if (!(line.quantity > 0)) return skip("No quantity.");
@@ -257,8 +295,10 @@ export function costLine(line: CostingLineInput, rates: CostingRates): { line?: 
   const kind = unitKind(line.unit);
   const chainSource = isPlatingJob(line.productName) ? "plating-only" : hasCustomerChain(line.productName) ? "no-chain" : "full";
   // A chain roll sold by the meter or roll: each meter is one "piece" of 100 cm, teeth all along.
-  if (end === "Chain roll" && kind !== "piece") {
-    const meters = kind === "roll" ? line.quantity * gaugeRates.rollMeters : line.quantity;
+  // A chain roll counted in pieces with no size is a count of rolls.
+  const asRolls = end === "Chain roll" && kind === "piece" && !sizeInCm(line.size);
+  if (end === "Chain roll" && (kind !== "piece" || asRolls)) {
+    const meters = kind === "roll" || asRolls ? line.quantity * gaugeRates.rollMeters : line.quantity;
     return {
       line: {
         ...line, quantity: meters, gauge, end, material, noSlider: true, countUnit: "Mtr", chainSource,
@@ -332,6 +372,20 @@ export function costSection(lines: CostedLine[], rates: CostingRates): CostSecti
   const brassKg = sum(lines, (line) => line.brassKg);
   const gapBrassKg = sum(lines, (line) => line.gapBrassKg);
 
+  if (end === "Tape" || end === "Slider" || end === "Pin") {
+    const twoWay = /(2|two)[\s-]*way/i.test(lines[0].productName);
+    const items = [end === "Tape"
+      ? item("tape", "Tape", "Kg", tapeKg, 0, g.tapePricePerKg, pieces)
+      : end === "Slider"
+        ? item("puller", "Puller / slider", "Pcs", pieces, 0, g.pullerPerPc, pieces)
+        : item(twoWay ? "two-way-pin-box" : "pin-box", twoWay ? "Two-way pin box set" : "Pin box set", "Pcs", pieces, 0, twoWay ? g.twoWayPinBoxSetPerPc : g.pinBoxSetPerPc, pieces)];
+    const totalExpense = sum(items, (row) => row.expense);
+    return {
+      gauge, end, material, countUnit, chainSource, customerSliders: 0, pieces, meters: 0, rolls: 0, tapeKg, brassKg: 0, lines,
+      wastage: { kg: 0, rolls: 0, meters: 0, brassKg: 0, tapeKg: 0 }, scrap: { kg: 0, value: 0, perPiece: 0 },
+      items, totalExpense, rejectionValue: 0, materialCost: totalExpense, perPiece: pieces ? totalExpense / pieces : 0,
+    };
+  }
   const aluminium = material === "Aluminium";
   // Ready-made aluminium chain: no tape or brass wastage of ours (D-060).
   const kg = aluminium || chainSource !== "full" ? 0 : wastageKg(meters, rates);
