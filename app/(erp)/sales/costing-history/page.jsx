@@ -43,10 +43,16 @@ export default function CostingHistoryPage() {
   async function recalculate() {
     if (!window.confirm("Recalculate every invoice costing with the current Costing rates? Numbers, dates and customers stay; costs and profit are updated.")) return;
     setRecalculating(true);
+    setMessage("Recalculating… starting");
     try {
       let offset = 0;
       for (;;) {
-        const response = await apiRequest("/api/costing/records/recalculate", { method: "POST", body: JSON.stringify({ offset, limit: 15 }) });
+        // A batch that takes over 90 seconds is stopped and reported, never left hanging.
+        const response = await apiRequest("/api/costing/records/recalculate", {
+          method: "POST", body: JSON.stringify({ offset, limit: 10 }), signal: AbortSignal.timeout(90000),
+        }).catch((cause) => {
+          throw cause?.name === "TimeoutError" ? new Error(`no answer from the server after 90 seconds at ${offset}`) : cause;
+        });
         const step = response.data ?? response;
         offset = step.next;
         setMessage(`Recalculating… ${Math.min(offset, step.total)} of ${step.total}`);

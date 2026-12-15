@@ -410,34 +410,44 @@ export async function recalculateInvoiceCostings(input: { offset?: number; limit
     from erp_costing_records where source = 'INVOICE' order by "recordNumber" limit ${limit} offset ${offset}
   `.returnsRow({ id: "pg/text@1", recordNumber: "pg/text@1", reference: "pg/text@1", documentDate: "pg/text@1", customerName: "pg/text@1", data: "pg/text@1" }).build());
   const generated = (note: string) => note.startsWith("Prices are in US dollars") || note.startsWith("Not costed lines are worth");
-  await db.transaction(async (tx) => {
-    for (const record of batch) {
-      const saved = JSON.parse(record.data);
-      const notes: string[] = saved.notes ?? [];
-      const invoice = invoiceCostingSchema.shape.invoices.element.parse({
-        number: record.reference || record.recordNumber,
-        date: record.documentDate,
-        customerName: record.customerName,
-        usd: notes.some((note) => note.startsWith("Prices are in US dollars")),
-        notes: notes.filter((note) => !generated(note)),
-        lines: (saved.order?.lines ?? []).map((line: Record<string, unknown>) => ({
-          productName: line.productName, size: line.size ?? "", finish: line.finish ?? "", tapeColor: line.tapeColor ?? "",
-          unit: line.unit ?? "Pcs", quantity: line.quantity, amount: line.amount ?? null,
-        })),
-      });
-      const costing = invoiceCosting(invoice, rates);
-      const data = JSON.stringify({ ...costing.data, recordNumber: record.recordNumber, order: { ...costing.data.order, customerName: record.customerName || "—" } });
-      await rows(tx, db.raw.sql`
-        update erp_costing_records set pieces = ${String(costing.totals.pieces)}::numeric, revenue = ${money(costing.totals.revenue)}::numeric,
-          "materialCost" = ${money(costing.totals.materialCost)}::numeric, profit = ${money(costing.totals.profit)}::numeric,
-          "notCostedRevenue" = ${money(costing.notCostedRevenue)}::numeric, data = ${data}
-        where id = ${record.id}::uuid returning id
-      `.returnsRow({ id: "pg/uuid@1" }).build());
-    }
-    if (batch.length) {
-      await recordAuditEvent({ actorId, action: "INVOICE_COSTINGS_RECALCULATED", entityType: "CostingRecord", entityId: null, metadata: { offset, count: batch.length } }, tx);
-    }
+  // Cost every record first, then write the batch in one statement: one round trip to the live database.
+  const updates = batch.map((record) => {
+    const saved = JSON.parse(record.data);
+    const notes: string[] = saved.notes ?? [];
+    const invoice = invoiceCostingSchema.shape.invoices.element.parse({
+      number: record.reference || record.recordNumber,
+      date: record.documentDate,
+      customerName: record.customerName,
+      usd: notes.some((note) => note.startsWith("Prices are in US dollars")),
+      notes: notes.filter((note) => !generated(note)),
+      lines: (saved.order?.lines ?? []).map((line: Record<string, unknown>) => ({
+        productName: line.productName, size: line.size ?? "", finish: line.finish ?? "", tapeColor: line.tapeColor ?? "",
+        unit: line.unit ?? "Pcs", quantity: line.quantity, amount: line.amount ?? null,
+      })),
+    });
+    const costing = invoiceCosting(invoice, rates);
+    return {
+      id: record.id,
+      pieces: String(costing.totals.pieces),
+      revenue: money(costing.totals.revenue),
+      materialCost: money(costing.totals.materialCost),
+      profit: money(costing.totals.profit),
+      notCostedRevenue: money(costing.notCostedRevenue),
+      data: JSON.stringify({ ...costing.data, recordNumber: record.recordNumber, order: { ...costing.data.order, customerName: record.customerName || "—" } }),
+    };
   });
+  if (updates.length) {
+    await db.transaction(async (tx) => {
+      const written = await rows<{ id: string }>(tx, db.raw.sql`
+        update erp_costing_records r set pieces = u.pieces::numeric, revenue = u.revenue::numeric, "materialCost" = u."materialCost"::numeric,
+          profit = u.profit::numeric, "notCostedRevenue" = u."notCostedRevenue"::numeric, data = u.data
+        from json_to_recordset(${JSON.stringify(updates)}::json) as u(id uuid, pieces text, revenue text, "materialCost" text, profit text, "notCostedRevenue" text, data text)
+        where r.id = u.id returning r.id::text as id
+      `.returnsRow({ id: "pg/text@1" }).build());
+      if (written.length !== updates.length) throw new AppError("Some costings could not be updated; press Recalculate again.", { code: "RECALCULATE_INCOMPLETE", status: 409 });
+      await recordAuditEvent({ actorId, action: "INVOICE_COSTINGS_RECALCULATED", entityType: "CostingRecord", entityId: null, metadata: { offset, count: updates.length } }, tx);
+    });
+  }
   const next = offset + batch.length;
   return { recalculated: batch.length, next, total: Number(total), done: next >= Number(total) || batch.length === 0 };
 }
