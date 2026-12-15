@@ -138,6 +138,7 @@ export default function InvoiceClient({ id }) {
           {open && <Button variant="secondary" onClick={() => setDialog("credit")}>Credit note</Button>}
           {open && <Button variant="primary" onClick={() => setDialog("receipt")}>Record receipt</Button>}
           <Link className="inv-link-button" href={`/print/invoices/${data.id}`}>Print invoice</Link>
+          <a className="inv-link-button" href={`/api/finance/invoices/${data.id}/excel`} download>Download Excel</a>
           <Link className="inv-link-button" href={`/print/sales-orders/${data.salesOrderId}`}>Print order sheet (no rates)</Link>
         </div>
       </header>

@@ -64,7 +64,7 @@ export default function InvoicesPage() {
         ) : (
           <div className="inv-table-wrap">
             <table className="inv-table">
-              <thead><tr><th>Invoice</th><th>Customer</th><th>Order / shipment</th><th>Due</th><th className="inv-num">Total</th><th className="inv-num">Outstanding</th><th>Status</th></tr></thead>
+              <thead><tr><th>Invoice</th><th>Customer</th><th>Order / shipment</th><th>Due</th><th className="inv-num">Total</th><th className="inv-num">Outstanding</th><th>Status</th><th>Download</th></tr></thead>
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.id}>
@@ -75,6 +75,7 @@ export default function InvoicesPage() {
                     <td data-label="Total" className="inv-num">{formatAmount(row.totalAmount)}</td>
                     <td data-label="Outstanding" className="inv-num">{row.status === "ISSUED" ? formatAmount(row.outstanding) : "—"}</td>
                     <td data-label="Status"><InvoiceStatusBadge status={row.status} paymentStatus={row.paymentStatus} /></td>
+                    <td data-label="Download"><a className="inv-link-button" href={`/api/finance/invoices/${row.id}/excel`} download title={`Download ${row.invoiceNumber} as Excel`}>Excel</a></td>
                   </tr>
                 ))}
               </tbody>

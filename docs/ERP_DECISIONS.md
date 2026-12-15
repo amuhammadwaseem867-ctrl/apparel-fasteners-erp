@@ -1668,3 +1668,14 @@ navigation.
   alone cost the (two-way) pin box set rate (#5 when no gauge is named).
 - Sliders sold alone (SS, logo, DA, man sliders) stay not costed: there
   is no slider buy price. Plating jobs cost 0 while plating is 0.
+
+## D-067 Invoice download as Excel (2026-12-15)
+
+- Finance → Invoices has an "Excel" link in front of each invoice, and
+  the invoice page a "Download Excel" button. The .xlsx holds what the
+  printed invoice holds: company, invoice/due dates, customer (address,
+  NTN, STRN, PO), order and challan numbers, every line (finish, tape
+  colour, size, unit, quantity, rate, amount, GST %, GST, total), the
+  totals, payments to date and bank details; a "Payments" sheet lists
+  posted receipts. Numbers are real numbers, not text.
+- Same permission as reading the invoice (finance:view). Uses exceljs.
