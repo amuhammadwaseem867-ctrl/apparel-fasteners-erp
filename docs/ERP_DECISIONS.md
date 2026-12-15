@@ -1716,3 +1716,21 @@ navigation.
   "Not costed" are tables too. The separate "Cost items" sheet of a
   single costing is folded into "Costing".
 - Sheets print landscape A4, one page wide.
+
+## D-071 Costing Excel in the Master Sheet layout (2026-12-15)
+
+- Owner: the costing Excel should look like Master Sheet-Costing.xlsx,
+  without its side notes; navy instead of yellow; tables perfectly lined
+  up. One costing's Excel ("Costing" sheet) has, per costing: Order
+  Details; then per section (gauge and end, navy bar): Just Material Unit
+  Price, Chain Roll Consumption (SR#, qty, size, size + margin, CM,
+  meters, rolls, tape kg, navy TOTAL row), Brass Calculation Per Piece
+  and Complete Order, Wastage, Brass Scrap Recoverable, Material
+  Requirement & Consumption (with totals), Total Material Cost Against
+  Order and the Stock-Out Receipt; then Order Value & Profit and the
+  lines not costed. A "Lines sold" sheet follows.
+- Every block spans the same columns A–H (narrow blocks merge cells), so
+  all tables line up; totals are SUM formulas with the engine's values.
+- Costing history "Download Excel" adds an "All costings" sheet: every
+  costing of the filtered list (e.g. a date range) one after another in
+  this layout, a page break between costings, after the summary sheet.

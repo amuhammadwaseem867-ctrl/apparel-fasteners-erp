@@ -8,6 +8,7 @@ import ExcelJS from "exceljs";
 
 import { db } from "../core/database/client";
 import { costingRecordQuerySchema, getCostingRecord } from "./costing.service";
+import { MASTER_WIDTHS, type MasterCosting, type MasterSection, writeMasterCosting } from "./master-sheet";
 
 type Item = { name: string; unit: string; required: number; rejection: number; total: number; unitPrice: number; expense: number; perPiece: number };
 type Line = { lineNo: number; productName: string; finish?: string | null; size?: string | null; quantity: number; meters: number; rolls: number; tapeKg: number; brassKg: number };
@@ -152,6 +153,15 @@ export async function costingHistoryWorkbook(query: unknown) {
     ];
   }), { totals: true });
 
+  // Every costing in the list, one after another, laid out like the master costing sheet (D-071).
+  const master = masterSheet(book, "All costings");
+  let at = 1;
+  for (const record of records) {
+    at = writeMasterCosting(master, at, toMaster(record, JSON.parse(record.data) as Saved));
+    master.getRow(at - 1).addPageBreak();
+    at += 1;
+  }
+
   const items = book.addWorksheet("Cost items", { ...PAGE, views: [{ state: "frozen", ySplit: 1 }] });
   const itemRows: unknown[][] = [];
   for (const record of records) {
@@ -179,83 +189,36 @@ export async function costingHistoryWorkbook(query: unknown) {
   return { buffer: Buffer.from(buffer), fileName: `costing-history-${stamp}.xlsx` };
 }
 
-/* One costing: what was sold, what each section consumes, its cost items and totals. */
+/* A sheet set up like the master costing sheet: its column widths, A4 portrait one page wide. */
+function masterSheet(book: ExcelJS.Workbook, name: string) {
+  const sheet = book.addWorksheet(name, {
+    pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } },
+  });
+  MASTER_WIDTHS.forEach((width, index) => { sheet.getColumn(index + 1).width = width; });
+  return sheet;
+}
+
+function toMaster(record: { recordNumber: string; reference: string; customerName: string; documentDate: string; source: string; revenue: string; materialCost: string; profit: string; notCostedRevenue: string }, saved: Saved): MasterCosting {
+  return {
+    recordNumber: record.recordNumber, reference: record.reference, customerName: record.customerName, documentDate: record.documentDate, source: record.source,
+    revenue: Number(record.revenue), materialCost: Number(record.materialCost), profit: Number(record.profit), notCostedRevenue: Number(record.notCostedRevenue),
+    sections: (saved.sections ?? []) as unknown as MasterSection[], skipped: saved.skipped ?? [],
+  };
+}
+
+/* One costing, laid out like the master costing sheet (D-071), plus the lines sold. */
 export async function costingRecordWorkbook(id: string) {
   const record = await getCostingRecord(id);
   const saved = (typeof record.data === "string" ? JSON.parse(record.data) : record.data) as Saved;
-  const revenue = Number(record.revenue);
   const book = new ExcelJS.Workbook();
   book.created = new Date();
-  const sections = saved.sections ?? [];
+  writeMasterCosting(masterSheet(book, "Costing"), 1, toMaster(record, saved));
 
-  // Sheet 1: the summary, then one cost table per section, like the printed costing.
-  const sheet = book.addWorksheet("Costing", PAGE);
-  const title = sheet.getRow(1);
-  title.getCell(1).value = record.source === "INVOICE" ? "INVOICE COSTING" : "QUICK COSTING";
-  title.font = { bold: true, size: 14, color: { argb: "FF1F2A44" } };
-  let at = table(sheet, 3, [{ name: "Detail", width: 30 }, { name: "Value", width: 34 }], [
-    ["Costing no.", record.recordNumber],
-    ["Date", record.documentDate],
-    ["Invoice / reference", record.reference || "—"],
-    ["Customer", record.customerName || "—"],
-    ["Value (before GST)", revenue],
-    ["Material cost", revenue > 0 ? Number(record.materialCost) : "no prices"],
-    ["Profit", revenue > 0 ? Number(record.profit) : "no prices"],
-    ["Margin", marginOf(revenue, Number(record.profit)) ?? "—"],
-    ["Lines not costed (value)", Number(record.notCostedRevenue)],
-  ], { title: "Summary" });
-  for (let r = 5; r <= 13; r += 1) {
-    const cell = sheet.getCell(r, 2);
-    cell.alignment = { horizontal: "left" };
-    if (typeof cell.value === "number") cell.numFmt = sheet.getCell(r, 1).value === "Margin" ? PCT : MONEY;
-  }
-  for (const [index, section] of sections.entries()) {
-    const rows: unknown[][] = section.items.map((item) => [item.name, item.unit, item.required, item.rejection, item.total, item.unitPrice, item.expense, item.perPiece]);
-    if (section.scrap?.value > 0) rows.push(["Less: brass scrap recovered", "Kg", section.scrap.kg, null, section.scrap.kg, null, -section.scrap.value, null]);
-    at = table(sheet, at, [
-      { name: "Item", width: 30, total: "label" }, { name: "Unit", width: 8 }, { name: "Required", width: 12, format: QTY }, { name: "Wastage", width: 11, format: QTY },
-      { name: "Total qty", width: 12, format: QTY }, { name: "Rate", width: 11, format: RATE }, { name: "Expense", width: 14, format: MONEY, total: "sum" },
-      { name: "Per piece", width: 11, format: RATE, total: "sum" },
-    ], rows, { title: `${index + 1}. ${sectionLabel(section)} · ${section.pieces} ${section.countUnit === "Mtr" ? "m" : section.countUnit === "Kg" ? "kg" : "pcs"}`, totals: true });
-  }
-  if (sections.length) {
-    const row = sheet.getRow(at);
-    row.getCell(1).value = "TOTAL MATERIAL COST";
-    row.getCell(7).value = Number(record.materialCost);
-    row.getCell(7).numFmt = MONEY;
-    for (let c = 1; c <= 8; c += 1) {
-      row.getCell(c).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1F2A44" } };
-      row.getCell(c).font = { bold: true, size: 12, color: { argb: "FFFFFFFF" } };
-    }
-    at += 2;
-  }
-  if (revenue <= 0) sheet.getCell(at, 1).value = "No prices on this costing: no profit or loss.";
-  for (const note of saved.notes ?? []) { sheet.getCell(at, 1).value = `Note: ${note}`; at += 1; }
-
-  // Sheet 2: what was sold.
   const sold = book.addWorksheet("Lines sold", PAGE);
   table(sold, 1, [
     { name: "#", width: 5, total: "label" }, { name: "Item", width: 50 }, { name: "Size", width: 12 }, { name: "Finish", width: 16 }, { name: "Tape colour", width: 14 },
     { name: "Unit", width: 8 }, { name: "Quantity", width: 12, format: QTY, total: "sum" }, { name: "Amount", width: 15, format: MONEY, total: "sum" },
   ], (saved.order?.lines ?? []).map((line, index) => [line.lineNo ?? index + 1, line.productName, line.size ?? "", line.finish ?? "", line.tapeColor ?? "", line.unit ?? "", line.quantity, line.amount ?? null]), { totals: true });
-
-  // Sheet 3: consumption, one table per section.
-  const use = book.addWorksheet("Consumption", PAGE);
-  let row = 1;
-  for (const [index, section] of sections.entries()) {
-    row = table(use, row, [
-      { name: "#", width: 5, total: "label" }, { name: "Item / finish", width: 50 }, { name: "Qty", width: 11, format: QTY, total: "sum" }, { name: "Size", width: 12 },
-      { name: "Meters", width: 12, format: "#,##0.000", total: "sum" }, { name: "Rolls", width: 10, format: "#,##0.000", total: "sum" },
-      { name: "Tape (kg)", width: 11, format: "#,##0.000", total: "sum" }, { name: "Brass (kg)", width: 11, format: "#,##0.000", total: "sum" },
-    ], section.lines.map((line) => [line.lineNo, `${line.productName}${line.finish ? ` · ${line.finish}` : ""}`, line.quantity, line.size ?? "", line.meters, line.rolls, line.tapeKg, line.brassKg]),
-    { title: `${index + 1}. ${sectionLabel(section)}`, totals: true });
-  }
-
-  // Sheet 4: lines not costed, with the reason.
-  if (saved.skipped?.length) {
-    const skipped = book.addWorksheet("Not costed", PAGE);
-    table(skipped, 1, [{ name: "#", width: 5 }, { name: "Item", width: 50 }, { name: "Why", width: 60 }], saved.skipped.map((line) => [line.lineNo, line.productName, line.reason]));
-  }
 
   const buffer = await book.xlsx.writeBuffer();
   return { buffer: Buffer.from(buffer), fileName: `${record.recordNumber}${record.reference ? `_${record.reference}` : ""}.xlsx`.replace(/[^\w.-]+/g, "_") };

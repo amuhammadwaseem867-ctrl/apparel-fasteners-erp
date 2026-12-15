@@ -53,18 +53,29 @@ test("costing history and one costing download as Excel", async () => {
     assert.ok(items.some((item) => item[5] === "Brass"));
 
     assert.equal(tablesInHistory, 2, "real Excel tables, not plain cells");
+    // D-071: every costing in the list, laid out like the master costing sheet.
+    const all = sheets["All costings"];
+    const cell = (rows, text) => rows.find((r) => r.some((v) => v === text));
+    assert.ok(cell(all, `${saved.recordNumber} · Order Details`));
+    assert.ok(cell(all, "5#, Close end"), "a navy bar per section");
+    for (const block of ["Just Material Unit Price", "5# Chain Roll Consumption- Size in CM", "Brass Calculation Per Piece and Complete Order", "Wastage",
+      "Brass Scrap Recoverable", "Material Requirement & Consumption", "Total Material Cost Against Order", "Stock-Out Receipt – Inventory Issued to Production"]) {
+      assert.ok(cell(all, block), block);
+    }
+
     const one = await costingRecordWorkbook(saved.id);
     assert.equal(one.fileName, `${saved.recordNumber}_${ref}.xlsx`);
     const single = await read(one.buffer);
-    assert.ok(single.tables >= 4);
     delete single.tables;
-    assert.deepEqual(Object.keys(single), ["Costing", "Lines sold", "Consumption", "Not costed"]);
-    assert.ok(single.Costing.some((r) => r[0] === "Profit" && r[1].toFixed(2) === Number(saved.profit).toFixed(2)));
+    assert.deepEqual(Object.keys(single), ["Costing", "Lines sold"]);
+    const sheet = single.Costing;
+    const at = sheet.findIndex((r) => r[0] === "Total Material Cost Against Order");
+    const cost = sheet[at + 1][0];
+    assert.equal((typeof cost === "object" ? cost.result : cost).toFixed(2), Number(saved.data.totals.materialCost).toFixed(2));
+    const profitRow = sheet[sheet.findIndex((r) => r[0] === "Order Value (before GST)") + 1];
+    assert.equal(profitRow[4].toFixed(2), Number(saved.profit).toFixed(2), "columns A-B value, C-D cost, E-F profit");
+    assert.ok(cell(sheet, "Courier charges"), "lines not costed are listed with the reason");
     assert.equal(single["Lines sold"].length, 4, "header, two lines, totals");
-    assert.ok(single["Not costed"].some((r) => r[1] === "Courier charges"));
-    const total = single.Costing.find((r) => r[0] === "TOTAL MATERIAL COST");
-    assert.equal(total[6].toFixed(2), Number(saved.data.totals.materialCost).toFixed(2));
-    assert.ok(single.Costing.some((r) => String(r[0]).startsWith("1. #5 Close end")), "a titled table per section");
   } finally {
     await deleteCostingRecord(saved.id, actor);
   }
