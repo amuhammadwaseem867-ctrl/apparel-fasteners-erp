@@ -1626,3 +1626,16 @@ navigation.
   db:delete-users -- --disabled (every disabled user), --match="text" or
   --emails=a,b; it lists them, backs up, asks for DELETE, and deletes in
   one transaction, never leaving no active administrator.
+
+## D-064 Monthly order summary (2026-12-15)
+
+- Orders → Monthly summary shows, for each month of a chosen year: orders
+  (count, customers, pieces, value before GST; cancelled left out),
+  approved invoices and their amount, deliveries and pieces delivered,
+  payments received, and the costing history's value, material cost,
+  profit and margin (costings without prices left out). A total row adds
+  up the year.
+- Print gives the same on the AF7 document (two sections plus
+  signatures). It reads only; nothing is written.
+- Months are by the document's own date: order date, invoice date,
+  delivery date (Pakistan time), receipt date, costing date.

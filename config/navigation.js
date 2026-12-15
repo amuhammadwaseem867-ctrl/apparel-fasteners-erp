@@ -54,6 +54,7 @@ export const NAV_GROUPS = [
         children: [
           { label: "All orders", href: "/sales/orders" },
           { label: "Customers", href: "/sales/customers" },
+          { label: "Monthly summary", href: "/sales/monthly-summary" },
           { label: "Quick costing", href: "/sales/quick-costing" },
           { label: "Costing history", href: "/sales/costing-history" },
           { label: "Costing rates", href: "/sales/costing-rates" },
