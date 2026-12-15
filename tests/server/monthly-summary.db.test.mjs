@@ -43,3 +43,19 @@ test("monthly summary: twelve months, totals add up, a costing lands in its mont
 test("monthly summary refuses a year out of range", async () => {
   await assert.rejects(getMonthlySummary({ year: "abc" }), (error) => error.name === "ZodError", "the API turns this into a 400");
 });
+
+test("D-069: the monthly summary downloads as Excel, twelve months and a total row", async () => {
+  const { monthlySummaryWorkbook } = await import("../../server/sales/monthly-summary-excel.ts");
+  const ExcelJS = (await import("exceljs")).default;
+  const summary = await getMonthlySummary({ year });
+  const { buffer, fileName } = await monthlySummaryWorkbook({ year });
+  assert.equal(fileName, `monthly-summary-${year}.xlsx`);
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(buffer);
+  const sheet = book.worksheets[0];
+  assert.equal(sheet.getCell("A2").value, `January ${year}`);
+  assert.equal(sheet.getCell("A13").value, `December ${year}`);
+  assert.equal(sheet.getCell("A14").value, `Total ${year}`);
+  assert.equal(sheet.getCell("B14").value.formula, "SUM(B2:B13)");
+  assert.equal(sheet.getCell("M4").value, Number(summary.months[2].costedValue));
+});

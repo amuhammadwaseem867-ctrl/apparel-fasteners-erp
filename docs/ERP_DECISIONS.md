@@ -1694,3 +1694,11 @@ navigation.
   section and total material cost, and Not costed (with the reason).
 - Costings without prices leave material cost and profit empty, as on
   the page. Permission sales:view, like the page.
+
+## D-069 Monthly summary as Excel (2026-12-15)
+
+- Orders → Monthly summary has "Download Excel" for the chosen year: a
+  row per month (orders, customers, pieces, order value before and with
+  GST, invoices, invoiced, deliveries, pieces delivered, received,
+  costings, costed value, material cost, profit, margin) and a total row
+  with formulas (customers are not added across months). sales:view.

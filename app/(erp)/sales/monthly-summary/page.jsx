@@ -30,6 +30,7 @@ export default function MonthlySummaryPage() {
           <p>Order history month by month: orders, invoices, deliveries, payments and costing profit.</p>
         </div>
         <div className="inv-header__actions">
+          <a className="inv-link-button" href={`/api/sales/monthly-summary/excel?year=${year}`} download>Download Excel</a>
           <Link className="inv-link-button inv-link-button--primary" href={`/print/sales/monthly-summary?year=${year}`} target="_blank">Print</Link>
         </div>
       </header>
