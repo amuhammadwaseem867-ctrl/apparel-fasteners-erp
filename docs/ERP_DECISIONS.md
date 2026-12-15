@@ -1734,3 +1734,9 @@ navigation.
 - Costing history "Download Excel" adds an "All costings" sheet: every
   costing of the filtered list (e.g. a date range) one after another in
   this layout, a page break between costings, after the summary sheet.
+
+## D-072 Monthly summary: "Sale value" (2026-12-15)
+
+- Owner: the "Costed value" column is called "Sale value" on the
+  Monthly summary page, its printout and its Excel (the value, before
+  GST, of the sales in the costing history). Only the label changes.

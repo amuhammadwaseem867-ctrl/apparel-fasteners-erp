@@ -18,7 +18,7 @@ export async function monthlySummaryWorkbook(query: unknown) {
     ["Month", 13, null], ["Orders", 9, "#,##0"], ["Customers", 11, "#,##0"], ["Pieces", 12, "#,##0"],
     ["Order value (before GST)", 17, MONEY], ["Order value (with GST)", 17, MONEY], ["Invoices", 9, "#,##0"], ["Invoiced", 15, MONEY],
     ["Deliveries", 10, "#,##0"], ["Pieces delivered", 13, "#,##0"], ["Received", 15, MONEY],
-    ["Costings", 9, "#,##0"], ["Costed value", 15, MONEY], ["Material cost", 15, MONEY], ["Profit", 15, MONEY], ["Margin", 9, "0.0%"],
+    ["Costings", 9, "#,##0"], ["Sale value (before GST)", 17, MONEY], ["Material cost", 15, MONEY], ["Profit", 15, MONEY], ["Margin", 9, "0.0%"],
   ];
   sheet.columns = columns.map(([header, width]) => ({ header, width }));
   const head = sheet.getRow(1);

@@ -53,7 +53,7 @@ export default function MonthlySummaryPrintClient({ year }) {
         </Af7Section>
         <Af7Section number="2" title="Costing · value, material cost and profit">
           <table className="af7__table">
-            <thead><tr><th>Month</th><th>Costings</th><th>Costed value</th><th>Material cost</th><th>Profit</th><th>Margin</th></tr></thead>
+            <thead><tr><th>Month</th><th>Costings</th><th>Sale value (before GST)</th><th>Material cost</th><th>Profit</th><th>Margin</th></tr></thead>
             <tbody>
               {data.months.map((row) => (
                 <tr key={row.month}>

@@ -41,7 +41,7 @@ export default function MonthlySummaryPage() {
           <div className="inv-kpi"><span>Order value</span><strong>{n(data.totals.value, 2)}</strong><small>before GST</small></div>
           <div className="inv-kpi"><span>Invoiced</span><strong>{n(data.totals.invoiced, 2)}</strong><small>{n(data.totals.invoices)} invoices</small></div>
           <div className="inv-kpi"><span>Received</span><strong>{n(data.totals.received, 2)}</strong><small>payments</small></div>
-          <div className={`inv-kpi ${Number(data.totals.profit) < 0 ? "inv-kpi--warning" : ""}`}><span>Costing profit</span><strong>{n(data.totals.profit, 2)}</strong><small>{Number(data.totals.costedValue) > 0 ? `${n((Number(data.totals.profit) / Number(data.totals.costedValue)) * 100, 1)}% of ${n(data.totals.costedValue)}` : "no costings"}</small></div>
+          <div className={`inv-kpi ${Number(data.totals.profit) < 0 ? "inv-kpi--warning" : ""}`}><span>Costing profit</span><strong>{n(data.totals.profit, 2)}</strong><small>{Number(data.totals.costedValue) > 0 ? `${n((Number(data.totals.profit) / Number(data.totals.costedValue)) * 100, 1)}% of sale value ${n(data.totals.costedValue)}` : "no costings"}</small></div>
         </section>
       )}
 
@@ -62,7 +62,7 @@ export default function MonthlySummaryPage() {
                     <tr>
                       <th>Month</th><th className="inv-num">Orders</th><th className="inv-num">Customers</th><th className="inv-num">Pieces</th>
                       <th className="inv-num">Order value</th><th className="inv-num">Invoiced</th><th className="inv-num">Delivered</th>
-                      <th className="inv-num">Received</th><th className="inv-num">Costed value</th><th className="inv-num">Material cost</th>
+                      <th className="inv-num">Received</th><th className="inv-num">Sale value</th><th className="inv-num">Material cost</th>
                       <th className="inv-num">Profit</th><th className="inv-num">Margin</th>
                     </tr>
                   </thead>
@@ -77,7 +77,7 @@ export default function MonthlySummaryPage() {
                         <td data-label="Invoiced" className="inv-num"><span style={{ whiteSpace: "nowrap" }}>{n(row.invoiced, 2)}</span>{row.invoices ? <small style={{ whiteSpace: "nowrap" }}> ({row.invoices})</small> : null}</td>
                         <td data-label="Delivered" className="inv-num">{n(row.deliveredPieces)}{row.deliveries ? <small style={{ whiteSpace: "nowrap" }}> ({row.deliveries})</small> : null}</td>
                         <td data-label="Received" className="inv-num">{n(row.received, 2)}</td>
-                        <td data-label="Costed value" className="inv-num">{n(row.costedValue, 2)}{row.costings ? <small style={{ whiteSpace: "nowrap" }}> ({row.costings})</small> : null}</td>
+                        <td data-label="Sale value" className="inv-num">{n(row.costedValue, 2)}{row.costings ? <small style={{ whiteSpace: "nowrap" }}> ({row.costings})</small> : null}</td>
                         <td data-label="Material cost" className="inv-num">{n(row.materialCost, 2)}</td>
                         <td data-label="Profit" className="inv-num" style={Number(row.profit) < 0 ? { color: "#b42318" } : undefined}>{n(row.profit, 2)}</td>
                         <td data-label="Margin" className="inv-num">{margin(row)}</td>
@@ -101,7 +101,7 @@ export default function MonthlySummaryPage() {
                 </table>
               </div>
             )}
-        <p className="inv-state">Order value is before GST; cancelled orders are left out. Invoiced counts approved invoices. Delivered is pieces delivered (deliveries). Costed value, material cost and profit come from the Costing history (invoices and saved quick costings).</p>
+        <p className="inv-state">Order value is before GST; cancelled orders are left out. Invoiced counts approved invoices. Delivered is pieces delivered (deliveries). Sale value (before GST), material cost and profit come from the Costing history (invoices and saved quick costings).</p>
       </section>
     </main>
   );
