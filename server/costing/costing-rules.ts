@@ -30,7 +30,9 @@
  * of tape, dyeing, plating and brass (no brass scrap); a line "with
  * customer slider / puller" or "without slider" has no slider cost; a
  * chain roll (in meters, rolls, or auto-gap pieces) is chain only, with
- * no stops, sliders or packing. The customer's own chain roll costs us no
+ * no stops, sliders or packing. An aluminium chain roll (D-065) is made
+ * here: tape kg plus aluminium teeth kg (grams per meter x Y-cut or plain
+ * teeth price), not the ready-made chain rate. The customer's own chain roll costs us no
  * chain; a chain roll "for plating" is a plating job on the customer's
  * chain: plating only.
  * Pure functions: rates come in, numbers go out (rounded only for display).
@@ -54,12 +56,17 @@ export type GaugeRates = {
   twoWayPinBoxSetPerPc: number;
   /* Ready-made aluminium chain, per meter (D-060). */
   aluminiumChainPerMeter: number;
+  /* Aluminium chain rolls we make from tape (D-065): teeth grams per meter. */
+  aluminiumGramsPerMeter: number;
   topStopPerPc: number;
   pullerPerPc: number;
 };
 
 export type CostingRates = {
   brassPricePerKg: number;
+  /* Aluminium teeth for chain rolls (D-065): Y-cut and plain (common) teeth. */
+  aluminiumTeethPricePerKg: number;
+  aluminiumPlainTeethPricePerKg: number;
   packingPerPc: number;
   scrapRecoveryPercent: number;
   teethDeductionCm: number;
@@ -77,6 +84,9 @@ export type CostingRates = {
  */
 export const DEFAULT_COSTING_RATES: CostingRates = {
   brassPricePerKg: 3500,
+  // Inventory sheet prices (2026-12): Y-Cut Aluminium 1580/kg, Common Teeth Aluminium 1355/kg.
+  aluminiumTeethPricePerKg: 1580,
+  aluminiumPlainTeethPricePerKg: 1355,
   packingPerPc: 0.15,
   scrapRecoveryPercent: 65,
   teethDeductionCm: 0.5,
@@ -88,12 +98,12 @@ export const DEFAULT_COSTING_RATES: CostingRates = {
     {
       gauge: "4.5", marginCm: 3.5, rollMeters: 200, tapeMetersPerKg: 90, brassGramsPerMeter: 26.88, rollWeightKg: 7.6, brassKgPerRoll: 5.88,
       openEndGapCm: 4.5, tapePricePerKg: 487.5, dyeingPerMeter: 0, platingPerMeter: 0,
-      bottomStopPerPc: 2.65 * 0.273, pinBoxSetPerPc: 2.677, twoWayPinBoxSetPerPc: 2.0969, aluminiumChainPerMeter: 61, topStopPerPc: 2.65 * 0.0943, pullerPerPc: 9,
+      bottomStopPerPc: 2.65 * 0.273, pinBoxSetPerPc: 2.677, twoWayPinBoxSetPerPc: 2.0969, aluminiumChainPerMeter: 61, aluminiumGramsPerMeter: 8.54, topStopPerPc: 2.65 * 0.0943, pullerPerPc: 9,
     },
     {
       gauge: "5", marginCm: 4, rollMeters: 100, tapeMetersPerKg: 75, brassGramsPerMeter: 41.67, rollWeightKg: 5.5, brassKgPerRoll: 4.16,
       openEndGapCm: 4.5, tapePricePerKg: 244, dyeingPerMeter: 0, platingPerMeter: 0,
-      bottomStopPerPc: 1.041, pinBoxSetPerPc: 2.677, twoWayPinBoxSetPerPc: 2.0969, aluminiumChainPerMeter: 61, topStopPerPc: 0.617, pullerPerPc: 31.4,
+      bottomStopPerPc: 1.041, pinBoxSetPerPc: 2.677, twoWayPinBoxSetPerPc: 2.0969, aluminiumChainPerMeter: 61, aluminiumGramsPerMeter: 13.24, topStopPerPc: 0.617, pullerPerPc: 31.4,
     },
   ],
 };
@@ -147,6 +157,7 @@ const usesOnlyAfParts = (productName: string) => {
 export const hasCustomerChain = (productName: string) => usesOnlyAfParts(productName)
   || /customer('?s)?\b[^,;]*\bchain\s*-?\s*rolls?|chain\s*-?\s*rolls?\s+(from|of)\s+(the\s+)?customer/i.test(productName);
 /* "Chain roll for plating", "Metal chain roll plating": we plate the customer's chain. */
+export const isPlainTeeth = (productName: string) => /plain|common/i.test(productName);
 export const isPlatingJob = (productName: string) => isChainRoll(productName) && /plating/i.test(productName);
 
 export type ZipperEnd = "Open end" | "Close end" | "2-way open end" | "Chain roll";
@@ -192,6 +203,8 @@ export type CostedLine = CostingLineInput & {
   brassKg: number;
   gapBrassKg: number;
   plated: boolean;
+  /* Aluminium chain roll with plain (common) teeth rather than Y-cut (D-065). */
+  plainTeeth?: boolean;
 };
 
 export type CostItem = {
@@ -254,6 +267,7 @@ export function costLine(line: CostingLineInput, rates: CostingRates): { line?: 
         teethCm: 100, brassGramsPerZipper: material === "Aluminium" ? 0 : gaugeRates.brassGramsPerMeter,
         brassKg: material === "Aluminium" ? 0 : (meters * gaugeRates.brassGramsPerMeter) / 1000,
         gapBrassKg: 0, plated: chainSource === "plating-only" || (material === "Brass" && isPlated(line.finish, rates)),
+        plainTeeth: isPlainTeeth(line.productName),
       },
     };
   }
@@ -283,6 +297,7 @@ export function costLine(line: CostingLineInput, rates: CostingRates): { line?: 
       brassKg: (brassGramsPerZipper * line.quantity) / 1000,
       gapBrassKg: open && material === "Brass" ? ((gaugeRates.openEndGapCm / 100) * gaugeRates.brassGramsPerMeter * line.quantity) / 1000 : 0,
       plated: chainSource === "plating-only" || (material === "Brass" && isPlated(line.finish, rates)),
+      plainTeeth: isPlainTeeth(line.productName),
     },
   };
 }
@@ -294,6 +309,18 @@ function item(key: string, name: string, unit: string, required: number, rejecti
 }
 
 const sum = <T,>(rows: T[], pick: (row: T) => number) => rows.reduce((total, row) => total + pick(row), 0);
+
+function aluminiumRollItems(lines: CostedLine[], g: GaugeRates, rates: CostingRates, pieces: number) {
+  const gramsPerMeter = g.aluminiumGramsPerMeter ?? 0;
+  const tapeKg = sum(lines, (line) => line.meters) / g.tapeMetersPerKg;
+  const yCutKg = sum(lines.filter((line) => !line.plainTeeth), (line) => line.meters) * gramsPerMeter / 1000;
+  const plainKg = sum(lines.filter((line) => line.plainTeeth), (line) => line.meters) * gramsPerMeter / 1000;
+  return [
+    item("tape", "Tape", "Kg", tapeKg, 0, g.tapePricePerKg, pieces),
+    ...(yCutKg > 0 ? [item("aluminium-teeth", "Aluminium teeth (Y-cut)", "Kg", yCutKg, 0, rates.aluminiumTeethPricePerKg ?? 1580, pieces)] : []),
+    ...(plainKg > 0 ? [item("aluminium-teeth-plain", "Aluminium teeth (plain)", "Kg", plainKg, 0, rates.aluminiumPlainTeethPricePerKg ?? 1355, pieces)] : []),
+  ];
+}
 
 export function costSection(lines: CostedLine[], rates: CostingRates): CostSection {
   const { gauge, end, material, countUnit, chainSource } = lines[0];
@@ -319,6 +346,9 @@ export function costSection(lines: CostedLine[], rates: CostingRates): CostSecti
   const customerSliders = sum(lines.filter((line) => line.noSlider && end !== "Chain roll"), (line) => line.quantity);
   const chain = chainSource === "no-chain" ? []
     : chainSource === "plating-only" ? (g.platingPerMeter > 0 ? [item("plating", "Plating (customer's chain)", "Meter", meters, 0, g.platingPerMeter, pieces)] : [])
+    // An aluminium chain roll is made here from tape and aluminium teeth (D-065).
+    : aluminium && end === "Chain roll"
+    ? aluminiumRollItems(lines, g, rates, pieces)
     : aluminium
     ? [item("aluminium-chain", "Aluminium chain", "Meter", meters, 0, g.aluminiumChainPerMeter ?? 61, pieces)]
     : [

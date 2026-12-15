@@ -159,3 +159,24 @@ test("dyeing and plating are not charged by default (owner, 2026-11-23): no such
   const platingJob = order.sections.find((section) => section.chainSource === "plating-only");
   assert.equal(platingJob.materialCost, 0, "a plating job costs nothing when plating is not charged");
 });
+
+test("D-065: an aluminium chain roll is costed as tape + aluminium teeth, not ready-made chain; aluminium zippers keep the chain rate", () => {
+  const rates = DEFAULT_COSTING_RATES;
+  const g5 = rates.gauges.find((g) => g.gauge === "5");
+  const roll = costOrder([
+    { lineNo: 1, productName: "#5 Aluminum Chain Roll Y -CUT", size: null, finish: null, quantity: 10, unit: "Roll" },
+    { lineNo: 2, productName: "#5 Aluminum long Chain Roll Plain Teeth", size: null, finish: null, quantity: 2, unit: "Roll" },
+  ], rates, 10 * 5200 + 2 * 4500);
+  const section = roll.sections[0];
+  assert.equal(roll.sections.length, 1);
+  assert.deepEqual(section.items.map((i) => i.key), ["tape", "aluminium-teeth", "aluminium-teeth-plain"]);
+  const meters = 12 * g5.rollMeters;
+  const expected = (meters / g5.tapeMetersPerKg) * g5.tapePricePerKg
+    + (1000 * g5.aluminiumGramsPerMeter / 1000) * rates.aluminiumTeethPricePerKg
+    + (200 * g5.aluminiumGramsPerMeter / 1000) * rates.aluminiumPlainTeethPricePerKg;
+  assert.ok(Math.abs(section.materialCost - expected) < 1e-6);
+  assert.ok(roll.totals.profit > 0, "rolls sold at 45-52 per meter are no longer a loss");
+
+  const zipper = costOrder([{ lineNo: 1, productName: "#5 Aluminum Zipper Close End", size: "7 Inch", finish: null, quantity: 100 }], rates, 0);
+  assert.ok(zipper.sections[0].items.some((i) => i.key === "aluminium-chain"));
+});

@@ -87,7 +87,9 @@ function Section({ section, number }) {
 
       {section.chainSource === "no-chain" && <p className="af7__small" style={{ padding: "0 8px" }}>The customer gives the chain roll: no tape, teeth or dyeing of ours.</p>}
       {section.chainSource === "plating-only" && <p className="af7__small" style={{ padding: "0 8px" }}>Plating job on the customer&rsquo;s chain: plating per meter only.</p>}
-      {!brass && (section.chainSource ?? "full") === "full" && <p className="af7__small" style={{ padding: "0 8px" }}>Aluminium: the chain is bought ready-made, costed per meter; no tape, brass or scrap of ours.</p>}
+      {!brass && (section.chainSource ?? "full") === "full" && <p className="af7__small" style={{ padding: "0 8px" }}>{section.end === "Chain roll"
+        ? "Aluminium chain roll: made here from tape and aluminium teeth (grams per meter x teeth price per kg); no brass or scrap."
+        : "Aluminium: the chain is bought ready-made, costed per meter; no tape, brass or scrap of ours."}</p>}
       {section.customerSliders > 0 && <p className="af7__small" style={{ padding: "0 8px" }}>Customer&rsquo;s sliders on {n(section.customerSliders, 0)} pcs: no slider cost.</p>}
       <Af7Section number={`${number}.4`} title="Material requirement & consumption">
         <table className="af7__table">
@@ -118,7 +120,7 @@ function Section({ section, number }) {
 export default function CostingDocument({ data, company }) {
   const { order, sections, skipped, totals } = data;
   const issued = sections.flatMap((section) => section.items
-    .filter((item) => ["tape", "brass", "aluminium-chain", "bottom-stop", "pin-box", "two-way-pin-box", "puller", "top-stop"].includes(item.key))
+    .filter((item) => ["tape", "brass", "aluminium-chain", "aluminium-teeth", "aluminium-teeth-plain", "bottom-stop", "pin-box", "two-way-pin-box", "puller", "top-stop"].includes(item.key))
     .map((item) => ({ ...item, label: `${sectionLabel(section)} · ${item.name}` })));
 
   return (

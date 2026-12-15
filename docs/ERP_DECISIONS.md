@@ -1639,3 +1639,18 @@ navigation.
   signatures). It reads only; nothing is written.
 - Months are by the document's own date: order date, invoice date,
   delivery date (Pakistan time), receipt date, costing date.
+
+## D-065 Aluminium chain rolls costed from tape (2026-12-15)
+
+- Owner: the loss lines are chain/tape rolls; cost them with tape rates,
+  not the zipper's ready-made chain rate (61/m).
+- An aluminium chain roll (by meter, roll or piece) now costs tape kg
+  (meters / tape meters per kg x tape price) plus aluminium teeth kg
+  (meters x grams per meter / 1000 x teeth price). "Plain" or "common"
+  teeth use the plain price (1355/kg); others Y-cut (1580/kg), both from
+  the inventory sheet. Aluminium zippers keep the 61/m chain rate.
+- Teeth grams per meter defaults (#5 13.24 g, #4.5 8.54 g) are estimates
+  from the brass weights scaled by density (aluminium 2.70 / brass 8.50);
+  replace them in Costing rates once a meter is weighed.
+- Rates saved before this get the defaults. Press "Recalculate with
+  current rates" in Costing history to update saved invoice costings.

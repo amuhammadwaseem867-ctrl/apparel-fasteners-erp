@@ -18,6 +18,8 @@ import "@/components/inventory/InventoryWorkspace.css";
 
 const GLOBAL_FIELDS = [
   ["brassPricePerKg", "Brass price per kg (PKR)"],
+  ["aluminiumTeethPricePerKg", "Aluminium teeth Y-cut per kg (chain rolls)"],
+  ["aluminiumPlainTeethPricePerKg", "Aluminium teeth plain per kg (chain rolls)"],
   ["packingPerPc", "Packing per piece (PKR)"],
   ["scrapRecoveryPercent", "Brass scrap recovered (%)"],
   ["teethDeductionCm", "Teeth length = size minus (cm)"],
@@ -40,7 +42,8 @@ const GAUGE_FIELDS = [
   ["bottomStopPerPc", "Bottom stop per pc (close end)"],
   ["pinBoxSetPerPc", "Pin box set per pc (open end)"],
   ["twoWayPinBoxSetPerPc", "2-way pin box set per pc (2-way open end)"],
-  ["aluminiumChainPerMeter", "Aluminium chain per meter (ready-made)"],
+  ["aluminiumChainPerMeter", "Aluminium chain per meter (ready-made, zippers)"],
+  ["aluminiumGramsPerMeter", "Aluminium teeth grams per meter (chain rolls)"],
   ["topStopPerPc", "Top stop per pc (×2)"],
   ["pullerPerPc", "Puller / slider per pc"],
 ];

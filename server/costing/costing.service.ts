@@ -35,12 +35,16 @@ export const gaugeRatesSchema = z.object({
   // Rates saved before 2-way zippers (D-059) have none: the default is used.
   twoWayPinBoxSetPerPc: rate.optional(),
   aluminiumChainPerMeter: rate.optional(),
+  aluminiumGramsPerMeter: rate.optional(),
   topStopPerPc: rate,
   pullerPerPc: rate,
 });
 
 export const costingRatesSchema = z.object({
   brassPricePerKg: rate,
+  // Saved before D-065: the default is used.
+  aluminiumTeethPricePerKg: rate.optional(),
+  aluminiumPlainTeethPricePerKg: rate.optional(),
   packingPerPc: rate,
   scrapRecoveryPercent: z.number().finite().min(0).max(100),
   teethDeductionCm: rate,
@@ -67,8 +71,17 @@ export async function getCostingRates(): Promise<CostingRates & { configured: bo
     aluminiumChainPerMeter: gauge.aluminiumChainPerMeter
       ?? DEFAULT_COSTING_RATES.gauges.find((item) => item.gauge === gauge.gauge)?.aluminiumChainPerMeter
       ?? DEFAULT_COSTING_RATES.gauges[0].aluminiumChainPerMeter,
+    aluminiumGramsPerMeter: gauge.aluminiumGramsPerMeter
+      ?? DEFAULT_COSTING_RATES.gauges.find((item) => item.gauge === gauge.gauge)?.aluminiumGramsPerMeter
+      ?? DEFAULT_COSTING_RATES.gauges[1].aluminiumGramsPerMeter,
   }));
-  return { ...parsed.data, gauges, configured: true };
+  return {
+    ...parsed.data,
+    aluminiumTeethPricePerKg: parsed.data.aluminiumTeethPricePerKg ?? DEFAULT_COSTING_RATES.aluminiumTeethPricePerKg,
+    aluminiumPlainTeethPricePerKg: parsed.data.aluminiumPlainTeethPricePerKg ?? DEFAULT_COSTING_RATES.aluminiumPlainTeethPricePerKg,
+    gauges,
+    configured: true,
+  };
 }
 
 export async function setCostingRates(value: unknown, actorId: string) {
