@@ -1702,3 +1702,17 @@ navigation.
   GST, invoices, invoiced, deliveries, pieces delivered, received,
   costings, costed value, material cost, profit, margin) and a total row
   with formulas (customers are not added across months). sales:view.
+
+## D-070 Costing Excel as proper tables (2026-12-15)
+
+- Owner: "excel proper tables ban k ayen costing k". Every block in the
+  costing workbooks is a real Excel table (filter buttons, banded rows,
+  totals row with SUBTOTAL formulas) and is also painted on the cells
+  (dark header, borders, stripes, shaded TOTAL) so it looks the same in
+  Excel, WPS, LibreOffice and Google Sheets. Losses show red.
+- One costing: sheet "Costing" has the Summary table, then one titled
+  cost table per section (as on the printed costing) and the total
+  material cost; "Lines sold", "Consumption" (a table per section) and
+  "Not costed" are tables too. The separate "Cost items" sheet of a
+  single costing is folded into "Costing".
+- Sheets print landscape A4, one page wide.
