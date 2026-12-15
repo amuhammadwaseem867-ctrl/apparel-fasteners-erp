@@ -1679,3 +1679,18 @@ navigation.
   totals, payments to date and bank details; a "Payments" sheet lists
   posted receipts. Numbers are real numbers, not text.
 - Same permission as reading the invoice (finance:view). Uses exceljs.
+
+## D-068 Costing history as Excel (2026-12-15)
+
+- Costing history has "Download Excel" (top): every costing matching the
+  page's filters (search, type, from/to; all pages, not only page 1).
+  Sheet "Costing history": a row per costing (no., date, type, invoice,
+  customer, pieces, value, material cost, profit, margin, not-costed
+  value) with a formula total row and filters; sheet "Cost items": every
+  cost item of every costing (section, item, unit, required, wastage,
+  rate, expense, per piece; brass scrap as a minus line).
+- Each costing has an "Excel" link: sheets Costing (summary), Lines
+  sold, Consumption (meters, rolls, tape kg, brass kg), Cost items with
+  section and total material cost, and Not costed (with the reason).
+- Costings without prices leave material cost and profit empty, as on
+  the page. Permission sales:view, like the page.

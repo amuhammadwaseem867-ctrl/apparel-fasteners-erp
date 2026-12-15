@@ -90,6 +90,7 @@ export default function CostingHistoryPage() {
         </div>
         <div className="inv-header__actions">
           {can("sales:update") && <button type="button" className="inv-link-button" disabled={recalculating} onClick={recalculate}>{recalculating ? "Recalculating…" : "Recalculate with current rates"}</button>}
+          <a className="inv-link-button" href={`/api/costing/records/excel?${new URLSearchParams(Object.entries(filters).filter(([key, value]) => key !== "page" && value !== "").map(([key, value]) => [key, String(value)]))}`} download title="Every costing in this list (all pages), with its cost items">Download Excel</a>
           <Link className="inv-link-button" href="/sales/costing-rates">Costing rates</Link>
           <Link className="inv-link-button inv-link-button--primary" href="/sales/quick-costing">New quick costing</Link>
         </div>
@@ -136,6 +137,7 @@ export default function CostingHistoryPage() {
                           <td data-label="Margin" className="inv-num">{margin(row)}</td>
                           <td>
                             <Link className="inv-link-button" href={`/print/costing/records/${row.id}`}>Print</Link>
+                            <a className="inv-link-button" href={`/api/costing/records/${row.id}/excel`} download title={`Download ${row.recordNumber} as Excel`}>Excel</a>
                             {row.source === "QUICK" && can("sales:update") && <button type="button" className="inv-link-button" onClick={() => remove(row)}>Delete</button>}
                           </td>
                         </tr>
