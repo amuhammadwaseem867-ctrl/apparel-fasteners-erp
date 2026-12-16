@@ -104,7 +104,7 @@ export async function invoiceWorkbook(id: string) {
     sheet.addRow([]);
     sheet.addRow(["", `Notes: ${invoice.notes}`]);
   }
-  const bank: [string, unknown][] = [["Bank name", company.bankName], ["Account title", company.accountName], ["Account no.", company.accountNumber], ["IBAN", company.iban], ["Branch / address", company.bankBranch]];
+  const bank: [string, unknown][] = [["Bank name", company.bankName], ["Account title", company.accountName], ["Account no.", company.accountNumber], ["IBAN", company.iban], ["Bank code", company.bankCode], ["Branch code", company.branchCode], ["Branch / address", company.bankBranch]];
   if (bank.some(([, value]) => value)) {
     sheet.addRow([]);
     sheet.addRow(["", "Bank details"]).font = bold;

@@ -43,3 +43,28 @@ test("an invoice downloads as an Excel workbook with its lines and totals", asyn
   assert.equal(find("Invoice total").at(-1), 55755);
   assert.equal(rows.findLast((row) => row[10] === "GST").at(-1), 8505);
 });
+
+test("D-075: bank code and branch code are saved in the company profile and printed with the bank details", async () => {
+  const { getSetting, setSetting } = await import("../../server/settings/settings.service.ts");
+  const actor = randomUUID();
+  const before = await getSetting("company.profile");
+  const { configured, ...previous } = before;
+  try {
+    const saved = await setSetting("company.profile", { ...previous, bankName: "Test Bank", bankCode: "TB01", branchCode: "0423" }, actor);
+    assert.deepEqual([saved.bankCode, saved.branchCode], ["TB01", "0423"]);
+    const run = `BC${Date.now().toString(36).toUpperCase()}`;
+    const customer = await createCustomer({ code: run, name: `Bank code ${run}` }, actor);
+    const created = await createManualInvoice(manualInvoiceSchema.parse({
+      idempotencyKey: randomUUID(), paymentTermsDays: 30,
+      sheet: { customerId: customer.id, orderDate: "2026-12-16", lines: [{ product: "#5 Metal Zipper Open End", size: "24 Inch", unit: "Pcs", quantity: 10, unitPrice: 40 }] },
+    }), actor);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load((await invoiceWorkbook(created.id)).buffer);
+    const values = [];
+    book.worksheets[0].eachRow((row) => values.push(row.values.slice(1)));
+    assert.ok(values.some((row) => row[1] === "Bank code" && row[2] === "TB01"));
+    assert.ok(values.some((row) => row[1] === "Branch code" && row[2] === "0423"));
+  } finally {
+    if (configured) await setSetting("company.profile", previous, actor);
+  }
+});

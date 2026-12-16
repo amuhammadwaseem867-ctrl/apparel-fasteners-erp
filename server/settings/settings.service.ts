@@ -88,6 +88,9 @@ export const SETTINGS = {
       iban: text(60),
       swiftCode: text(30),
       bankBranch: text(200),
+      // D-075: bank code and branch code, printed with the bank details when filled in.
+      bankCode: text(30),
+      branchCode: text(30),
       productionTime: text(120),
       paymentTerms: text(160),
       shipmentTerms: text(120),

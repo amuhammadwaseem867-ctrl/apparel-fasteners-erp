@@ -88,6 +88,8 @@ function NonTaxInvoice({ invoice, company, paymentTerms }) {
             ["Account title", company.accountName],
             ["Account no.", company.accountNumber],
             ["IBAN", company.iban],
+            ...(company.bankCode ? [["Bank code", company.bankCode]] : []),
+            ...(company.branchCode ? [["Branch code", company.branchCode]] : []),
             ["Branch / address", company.bankBranch],
             ["NTN #", company.taxRegistration],
           ]} />
@@ -226,7 +228,8 @@ export default function InvoicePrintClient({ id }) {
         <div className="af7__spacer" />
         <Af7Section title="Bank / payment details">
           <div className="af7__bank">
-            <Af7Fields rows={[["Bank name", company.bankName], ["Account name", company.accountName], ["Account no.", company.accountNumber], ["IBAN", company.iban], ["SWIFT code", company.swiftCode], ["Branch / address", company.bankBranch]]} />
+            <Af7Fields rows={[["Bank name", company.bankName], ["Account name", company.accountName], ["Account no.", company.accountNumber], ["IBAN", company.iban], ["SWIFT code", company.swiftCode],
+              ...(company.bankCode ? [["Bank code", company.bankCode]] : []), ...(company.branchCode ? [["Branch code", company.branchCode]] : []), ["Branch / address", company.bankBranch]]} />
             <Af7Stamp />
             <div className="af7__signature">
               <strong>CUSTOMER ACKNOWLEDGEMENT</strong>

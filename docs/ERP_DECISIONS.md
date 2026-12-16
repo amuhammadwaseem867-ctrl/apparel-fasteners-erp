@@ -1760,3 +1760,11 @@ navigation.
   never edited), "Undo changes" or a reload brings the saved document
   back, and totals do not recalculate when a number is changed. The
   button, the note and the dashed edit border never print.
+
+## D-075 Bank code and branch code (2026-12-16)
+
+- Administration → Settings → Company profile → Bank / payment details
+  has "Bank code" and "Branch code". When filled in they print with the
+  bank details on the invoice (both layouts) and appear in the invoice
+  Excel; when empty nothing changes on the documents. Profiles saved
+  before this read them as empty.
