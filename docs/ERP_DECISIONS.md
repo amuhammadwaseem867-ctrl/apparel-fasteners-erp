@@ -1768,3 +1768,9 @@ navigation.
   bank details on the invoice (both layouts) and appear in the invoice
   Excel; when empty nothing changes on the documents. Profiles saved
   before this read them as empty.
+
+## D-076 SWIFT code removed (2026-12-16)
+
+- Owner: "swiftcode hata do". The SWIFT code field is gone from the
+  company profile (settings form and schema) and from the invoice's
+  bank details. A value saved earlier is simply dropped on the next read.

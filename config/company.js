@@ -18,7 +18,6 @@ export const COMPANY = {
   accountName: "",
   accountNumber: "",
   iban: "",
-  swiftCode: "",
   bankBranch: "",
   bankCode: "",
   branchCode: "",

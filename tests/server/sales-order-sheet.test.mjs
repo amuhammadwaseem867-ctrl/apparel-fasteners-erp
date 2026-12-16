@@ -66,7 +66,7 @@ test("company identity holds only what the AF7 company documents show; other det
   assert.match(COMPANY.address, /^Plot# 33 B Punjab Small Sundar Industrial Estate II/);
   assert.equal(COMPANY.website, "www.afgroup.com.hk/AF7", "the website the owner gave (D-043)");
 
-  for (const field of ["phone", "email", "taxRegistration", "bankName", "accountName", "accountNumber", "iban", "swiftCode", "bankBranch", "productionTime", "paymentTerms", "shipmentTerms", "shipmentMode", "portOfLoading", "hsCode"]) {
+  for (const field of ["phone", "email", "taxRegistration", "bankName", "accountName", "accountNumber", "iban", "bankCode", "branchCode", "bankBranch", "productionTime", "paymentTerms", "shipmentTerms", "shipmentMode", "portOfLoading", "hsCode"]) {
     assert.equal(COMPANY[field], "", `${field} must stay empty until the owner supplies it`);
   }
 });
@@ -98,4 +98,12 @@ test("a #4.5 zipper on the order sheet is always Y-Cut", async () => {
   assert.equal(plain.success, false);
   assert.match(plain.error.issues[0].message, /#4\.5 zipper is always Y-Cut/);
   assert.equal(orderSheetSchema.safeParse(sheet("Y-Cut")).success, true);
+});
+
+test("D-076: no SWIFT code in the company profile, its settings form or the invoice", () => {
+  const root = join(import.meta.dirname, "../..");
+  assert.equal("swiftCode" in COMPANY, false);
+  for (const file of ["app/(erp)/administration/settings/page.jsx", "app/print/invoices/[id]/InvoicePrintClient.jsx", "server/settings/settings.service.ts", "server/finance/invoice-excel.ts"]) {
+    assert.doesNotMatch(readFileSync(join(root, file), "utf8"), /swift/i, file);
+  }
 });

@@ -15,7 +15,7 @@ import "./Settings.css";
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const COMPANY_GROUPS = [
   ["Company", [["name", "Trading name *"], ["legalName", "Legal name"], ["address", "Address"], ["phone", "Phone"], ["email", "Email"], ["website", "Website"], ["taxRegistration", "Tax registration (NTN / STRN)"]]],
-  ["Bank / payment details (sales tax invoice)", [["bankName", "Bank name"], ["accountName", "Account name"], ["accountNumber", "Account no."], ["iban", "IBAN"], ["swiftCode", "SWIFT code"], ["bankCode", "Bank code"], ["branchCode", "Branch code"], ["bankBranch", "Branch / address"]]],
+  ["Bank / payment details (sales tax invoice)", [["bankName", "Bank name"], ["accountName", "Account name"], ["accountNumber", "Account no."], ["iban", "IBAN"], ["bankCode", "Bank code"], ["branchCode", "Branch code"], ["bankBranch", "Branch / address"]]],
   ["Commercial terms and shipment (defaults on the invoice)", [["productionTime", "Production time"], ["paymentTerms", "Payment terms"], ["shipmentTerms", "Shipment terms"], ["shipmentMode", "Shipment mode"], ["portOfLoading", "Port of loading"], ["countryOfOrigin", "Country of origin"], ["hsCode", "HS code"]]],
 ];
 const COMPANY_FIELDS = COMPANY_GROUPS.flatMap(([, fields]) => fields);
@@ -47,7 +47,7 @@ function CompanyForm({ value, editable, onSaved }) {
           <legend>{title}</legend>
           <div className="inv-dialog__grid">
             {fields.map(([key, label]) => (
-              <div className="inv-field" key={key}><label htmlFor={`co-${key}`}>{label}</label><input id={`co-${key}`} type={key === "email" ? "email" : "text"} required={key === "name"} disabled={!editable} maxLength={key === "address" ? 300 : key === "taxRegistration" || key === "accountNumber" || key === "iban" ? 60 : key === "swiftCode" ? 30 : 120} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} /></div>
+              <div className="inv-field" key={key}><label htmlFor={`co-${key}`}>{label}</label><input id={`co-${key}`} type={key === "email" ? "email" : "text"} required={key === "name"} disabled={!editable} maxLength={key === "address" ? 300 : key === "taxRegistration" || key === "accountNumber" || key === "iban" ? 60 : key === "bankCode" || key === "branchCode" ? 30 : 120} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} /></div>
             ))}
           </div>
         </fieldset>
