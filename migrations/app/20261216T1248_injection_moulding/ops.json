@@ -1,0 +1,803 @@
+[
+  {
+    "id": "table.erp_moulding_items",
+    "label": "Create table \"erp_moulding_items\"",
+    "summary": "Creates table \"erp_moulding_items\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "erp_moulding_items"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"erp_moulding_items\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_items\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"erp_moulding_items\"",
+        "sql": "CREATE TABLE \"public\".\"erp_moulding_items\" (\n  \"category\" text NOT NULL,\n  \"code\" text NOT NULL,\n  \"color\" text,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"image\" text,\n  \"kind\" text DEFAULT 'PRODUCT' NOT NULL,\n  \"minimumStock\" numeric DEFAULT '0'::numeric NOT NULL,\n  \"name\" text NOT NULL,\n  \"onHand\" numeric DEFAULT '0'::numeric NOT NULL,\n  \"size\" text,\n  \"status\" text DEFAULT 'ACTIVE' NOT NULL,\n  \"unit\" text DEFAULT 'Pcs' NOT NULL,\n  \"unitPrice\" numeric DEFAULT '0'::numeric NOT NULL,\n  \"updatedAt\" timestamptz DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"erp_moulding_items_kind_4defe4d0\" CHECK (\"kind\" IN ('PRODUCT', 'RAW_MATERIAL')),\n  CONSTRAINT \"erp_moulding_items_nonnegative_7b379d26\" CHECK (\"onHand\" >= 0 AND \"minimumStock\" >= 0 AND \"unitPrice\" >= 0),\n  CONSTRAINT \"erp_moulding_items_status_ee520df2\" CHECK (\"status\" IN ('ACTIVE', 'INACTIVE'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"erp_moulding_items\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_items\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.erp_moulding_order_lines",
+    "label": "Create table \"erp_moulding_order_lines\"",
+    "summary": "Creates table \"erp_moulding_order_lines\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "erp_moulding_order_lines"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"erp_moulding_order_lines\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_order_lines\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"erp_moulding_order_lines\"",
+        "sql": "CREATE TABLE \"public\".\"erp_moulding_order_lines\" (\n  \"color\" text,\n  \"id\" uuid NOT NULL,\n  \"itemId\" uuid,\n  \"lineNo\" int4 NOT NULL,\n  \"lineTotal\" numeric DEFAULT '0'::numeric NOT NULL,\n  \"orderId\" uuid NOT NULL,\n  \"productName\" text NOT NULL,\n  \"quantity\" numeric NOT NULL,\n  \"size\" text,\n  \"unit\" text NOT NULL,\n  \"unitPrice\" numeric DEFAULT '0'::numeric NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"erp_moulding_order_lines_amounts_a5119465\" CHECK (\"quantity\" > 0 AND \"unitPrice\" >= 0 AND \"lineTotal\" >= 0)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"erp_moulding_order_lines\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_order_lines\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.erp_moulding_orders",
+    "label": "Create table \"erp_moulding_orders\"",
+    "summary": "Creates table \"erp_moulding_orders\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "erp_moulding_orders"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"erp_moulding_orders\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_orders\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"erp_moulding_orders\"",
+        "sql": "CREATE TABLE \"public\".\"erp_moulding_orders\" (\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"createdBy\" uuid NOT NULL,\n  \"customerId\" uuid NOT NULL,\n  \"customerPo\" text,\n  \"deliveryDate\" text,\n  \"id\" uuid NOT NULL,\n  \"invoiceType\" text DEFAULT 'SALES_TAX' NOT NULL,\n  \"notes\" text,\n  \"orderDate\" text NOT NULL,\n  \"orderNumber\" text NOT NULL,\n  \"paymentTermsDays\" int4 DEFAULT 30 NOT NULL,\n  \"stage\" text,\n  \"status\" text DEFAULT 'DRAFT' NOT NULL,\n  \"subtotal\" numeric DEFAULT '0'::numeric NOT NULL,\n  \"taxTotal\" numeric DEFAULT '0'::numeric NOT NULL,\n  \"totalAmount\" numeric DEFAULT '0'::numeric NOT NULL,\n  \"updatedAt\" timestamptz DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"erp_moulding_orders_invoice_type_d58cf5dc\" CHECK (\"invoiceType\" IN ('SALES_TAX', 'NON_TAX')),\n  CONSTRAINT \"erp_moulding_orders_status_a9d20945\" CHECK (\"status\" IN ('DRAFT', 'CONFIRMED', 'CANCELLED')),\n  CONSTRAINT \"erp_moulding_orders_terms_301004b8\" CHECK (\"paymentTermsDays\" BETWEEN 0 AND 365)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"erp_moulding_orders\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_orders\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.erp_moulding_stock_movements",
+    "label": "Create table \"erp_moulding_stock_movements\"",
+    "summary": "Creates table \"erp_moulding_stock_movements\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "erp_moulding_stock_movements"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"erp_moulding_stock_movements\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_stock_movements\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"erp_moulding_stock_movements\"",
+        "sql": "CREATE TABLE \"public\".\"erp_moulding_stock_movements\" (\n  \"balanceAfter\" numeric NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"createdBy\" uuid NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"itemId\" uuid NOT NULL,\n  \"movementType\" text NOT NULL,\n  \"note\" text,\n  \"quantity\" numeric NOT NULL,\n  \"reference\" text,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"erp_moulding_stock_movements_quantity_1a7da582\" CHECK (\"quantity\" <> 0 AND \"balanceAfter\" >= 0),\n  CONSTRAINT \"erp_moulding_stock_movements_type_e47d540b\" CHECK (\"movementType\" IN ('RECEIPT', 'ISSUE', 'ADJUSTMENT'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"erp_moulding_stock_movements\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_stock_movements\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.erp_moulding_items.erp_moulding_items_code_key",
+    "label": "Add unique constraint on \"erp_moulding_items\" (code)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "erp_moulding_items_code_key",
+        "table": "erp_moulding_items"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"erp_moulding_items_code_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_moulding_items_code_key",
+          "public",
+          "\"public\".\"erp_moulding_items\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"erp_moulding_items_code_key\"",
+        "sql": "ALTER TABLE \"public\".\"erp_moulding_items\" ADD CONSTRAINT \"erp_moulding_items_code_key\" UNIQUE (\"code\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"erp_moulding_items_code_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_moulding_items_code_key",
+          "public",
+          "\"public\".\"erp_moulding_items\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.erp_moulding_order_lines.erp_moulding_order_lines_orderId_lineNo_key",
+    "label": "Add unique constraint on \"erp_moulding_order_lines\" (orderId, lineNo)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "erp_moulding_order_lines_orderId_lineNo_key",
+        "table": "erp_moulding_order_lines"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"erp_moulding_order_lines_orderId_lineNo_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_moulding_order_lines_orderId_lineNo_key",
+          "public",
+          "\"public\".\"erp_moulding_order_lines\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"erp_moulding_order_lines_orderId_lineNo_key\"",
+        "sql": "ALTER TABLE \"public\".\"erp_moulding_order_lines\" ADD CONSTRAINT \"erp_moulding_order_lines_orderId_lineNo_key\" UNIQUE (\"orderId\", \"lineNo\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"erp_moulding_order_lines_orderId_lineNo_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_moulding_order_lines_orderId_lineNo_key",
+          "public",
+          "\"public\".\"erp_moulding_order_lines\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.erp_moulding_orders.erp_moulding_orders_orderNumber_key",
+    "label": "Add unique constraint on \"erp_moulding_orders\" (orderNumber)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "erp_moulding_orders_orderNumber_key",
+        "table": "erp_moulding_orders"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"erp_moulding_orders_orderNumber_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_moulding_orders_orderNumber_key",
+          "public",
+          "\"public\".\"erp_moulding_orders\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"erp_moulding_orders_orderNumber_key\"",
+        "sql": "ALTER TABLE \"public\".\"erp_moulding_orders\" ADD CONSTRAINT \"erp_moulding_orders_orderNumber_key\" UNIQUE (\"orderNumber\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"erp_moulding_orders_orderNumber_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_moulding_orders_orderNumber_key",
+          "public",
+          "\"public\".\"erp_moulding_orders\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.erp_moulding_items.erp_moulding_items_kind_category_idx_b362cb2c",
+    "label": "Create index \"erp_moulding_items_kind_category_idx_b362cb2c\" on \"erp_moulding_items\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "erp_moulding_items_kind_category_idx_b362cb2c",
+        "table": "erp_moulding_items"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"erp_moulding_items_kind_category_idx_b362cb2c\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_items_kind_category_idx_b362cb2c\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"erp_moulding_items_kind_category_idx_b362cb2c\"",
+        "sql": "CREATE INDEX \"erp_moulding_items_kind_category_idx_b362cb2c\" ON \"public\".\"erp_moulding_items\" (\"kind\", \"category\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"erp_moulding_items_kind_category_idx_b362cb2c\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_items_kind_category_idx_b362cb2c\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.erp_moulding_items.erp_moulding_items_name_idx_ce87e6ba",
+    "label": "Create index \"erp_moulding_items_name_idx_ce87e6ba\" on \"erp_moulding_items\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "erp_moulding_items_name_idx_ce87e6ba",
+        "table": "erp_moulding_items"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"erp_moulding_items_name_idx_ce87e6ba\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_items_name_idx_ce87e6ba\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"erp_moulding_items_name_idx_ce87e6ba\"",
+        "sql": "CREATE INDEX \"erp_moulding_items_name_idx_ce87e6ba\" ON \"public\".\"erp_moulding_items\" (\"name\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"erp_moulding_items_name_idx_ce87e6ba\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_items_name_idx_ce87e6ba\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.erp_moulding_order_lines.erp_moulding_order_lines_itemId_idx_41357140",
+    "label": "Create index \"erp_moulding_order_lines_itemId_idx_41357140\" on \"erp_moulding_order_lines\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "erp_moulding_order_lines_itemId_idx_41357140",
+        "table": "erp_moulding_order_lines"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"erp_moulding_order_lines_itemId_idx_41357140\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_order_lines_itemId_idx_41357140\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"erp_moulding_order_lines_itemId_idx_41357140\"",
+        "sql": "CREATE INDEX \"erp_moulding_order_lines_itemId_idx_41357140\" ON \"public\".\"erp_moulding_order_lines\" (\"itemId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"erp_moulding_order_lines_itemId_idx_41357140\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_order_lines_itemId_idx_41357140\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.erp_moulding_order_lines.erp_moulding_order_lines_orderId_idx_d284871b",
+    "label": "Create index \"erp_moulding_order_lines_orderId_idx_d284871b\" on \"erp_moulding_order_lines\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "erp_moulding_order_lines_orderId_idx_d284871b",
+        "table": "erp_moulding_order_lines"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"erp_moulding_order_lines_orderId_idx_d284871b\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_order_lines_orderId_idx_d284871b\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"erp_moulding_order_lines_orderId_idx_d284871b\"",
+        "sql": "CREATE INDEX \"erp_moulding_order_lines_orderId_idx_d284871b\" ON \"public\".\"erp_moulding_order_lines\" (\"orderId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"erp_moulding_order_lines_orderId_idx_d284871b\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_order_lines_orderId_idx_d284871b\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.erp_moulding_orders.erp_moulding_orders_customerId_idx_b2a8a46c",
+    "label": "Create index \"erp_moulding_orders_customerId_idx_b2a8a46c\" on \"erp_moulding_orders\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "erp_moulding_orders_customerId_idx_b2a8a46c",
+        "table": "erp_moulding_orders"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"erp_moulding_orders_customerId_idx_b2a8a46c\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_orders_customerId_idx_b2a8a46c\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"erp_moulding_orders_customerId_idx_b2a8a46c\"",
+        "sql": "CREATE INDEX \"erp_moulding_orders_customerId_idx_b2a8a46c\" ON \"public\".\"erp_moulding_orders\" (\"customerId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"erp_moulding_orders_customerId_idx_b2a8a46c\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_orders_customerId_idx_b2a8a46c\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.erp_moulding_orders.erp_moulding_orders_orderDate_idx_a1a011d5",
+    "label": "Create index \"erp_moulding_orders_orderDate_idx_a1a011d5\" on \"erp_moulding_orders\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "erp_moulding_orders_orderDate_idx_a1a011d5",
+        "table": "erp_moulding_orders"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"erp_moulding_orders_orderDate_idx_a1a011d5\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_orders_orderDate_idx_a1a011d5\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"erp_moulding_orders_orderDate_idx_a1a011d5\"",
+        "sql": "CREATE INDEX \"erp_moulding_orders_orderDate_idx_a1a011d5\" ON \"public\".\"erp_moulding_orders\" (\"orderDate\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"erp_moulding_orders_orderDate_idx_a1a011d5\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_orders_orderDate_idx_a1a011d5\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.erp_moulding_orders.erp_moulding_orders_status_idx_e98638ab",
+    "label": "Create index \"erp_moulding_orders_status_idx_e98638ab\" on \"erp_moulding_orders\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "erp_moulding_orders_status_idx_e98638ab",
+        "table": "erp_moulding_orders"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"erp_moulding_orders_status_idx_e98638ab\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_orders_status_idx_e98638ab\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"erp_moulding_orders_status_idx_e98638ab\"",
+        "sql": "CREATE INDEX \"erp_moulding_orders_status_idx_e98638ab\" ON \"public\".\"erp_moulding_orders\" (\"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"erp_moulding_orders_status_idx_e98638ab\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_orders_status_idx_e98638ab\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.erp_moulding_stock_movements.erp_moulding_stock_movements_itemId_createdAt_idx_d577e708",
+    "label": "Create index \"erp_moulding_stock_movements_itemId_createdAt_idx_d577e708\" on \"erp_moulding_stock_movements\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "erp_moulding_stock_movements_itemId_createdAt_idx_d577e708",
+        "table": "erp_moulding_stock_movements"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"erp_moulding_stock_movements_itemId_createdAt_idx_d577e708\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_stock_movements_itemId_createdAt_idx_d577e708\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"erp_moulding_stock_movements_itemId_createdAt_idx_d577e708\"",
+        "sql": "CREATE INDEX \"erp_moulding_stock_movements_itemId_createdAt_idx_d577e708\" ON \"public\".\"erp_moulding_stock_movements\" (\"itemId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"erp_moulding_stock_movements_itemId_createdAt_idx_d577e708\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_stock_movements_itemId_createdAt_idx_d577e708\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.erp_moulding_stock_movements.erp_moulding_stock_movements_itemId_idx_41357140",
+    "label": "Create index \"erp_moulding_stock_movements_itemId_idx_41357140\" on \"erp_moulding_stock_movements\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "erp_moulding_stock_movements_itemId_idx_41357140",
+        "table": "erp_moulding_stock_movements"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"erp_moulding_stock_movements_itemId_idx_41357140\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_stock_movements_itemId_idx_41357140\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"erp_moulding_stock_movements_itemId_idx_41357140\"",
+        "sql": "CREATE INDEX \"erp_moulding_stock_movements_itemId_idx_41357140\" ON \"public\".\"erp_moulding_stock_movements\" (\"itemId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"erp_moulding_stock_movements_itemId_idx_41357140\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_moulding_stock_movements_itemId_idx_41357140\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.erp_moulding_order_lines.erp_moulding_order_lines_orderId_fkey",
+    "label": "Add foreign key \"erp_moulding_order_lines_orderId_fkey\" on \"erp_moulding_order_lines\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "erp_moulding_order_lines_orderId_fkey",
+        "table": "erp_moulding_order_lines"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"erp_moulding_order_lines_orderId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_moulding_order_lines_orderId_fkey",
+          "public",
+          "\"public\".\"erp_moulding_order_lines\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"erp_moulding_order_lines_orderId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"erp_moulding_order_lines\"\nADD CONSTRAINT \"erp_moulding_order_lines_orderId_fkey\"\nFOREIGN KEY (\"orderId\")\nREFERENCES \"public\".\"erp_moulding_orders\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"erp_moulding_order_lines_orderId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_moulding_order_lines_orderId_fkey",
+          "public",
+          "\"public\".\"erp_moulding_order_lines\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.erp_moulding_order_lines.erp_moulding_order_lines_itemId_fkey",
+    "label": "Add foreign key \"erp_moulding_order_lines_itemId_fkey\" on \"erp_moulding_order_lines\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "erp_moulding_order_lines_itemId_fkey",
+        "table": "erp_moulding_order_lines"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"erp_moulding_order_lines_itemId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_moulding_order_lines_itemId_fkey",
+          "public",
+          "\"public\".\"erp_moulding_order_lines\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"erp_moulding_order_lines_itemId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"erp_moulding_order_lines\"\nADD CONSTRAINT \"erp_moulding_order_lines_itemId_fkey\"\nFOREIGN KEY (\"itemId\")\nREFERENCES \"public\".\"erp_moulding_items\" (\"id\")\nON DELETE SET NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"erp_moulding_order_lines_itemId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_moulding_order_lines_itemId_fkey",
+          "public",
+          "\"public\".\"erp_moulding_order_lines\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.erp_moulding_orders.erp_moulding_orders_customerId_fkey",
+    "label": "Add foreign key \"erp_moulding_orders_customerId_fkey\" on \"erp_moulding_orders\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "erp_moulding_orders_customerId_fkey",
+        "table": "erp_moulding_orders"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"erp_moulding_orders_customerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_moulding_orders_customerId_fkey",
+          "public",
+          "\"public\".\"erp_moulding_orders\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"erp_moulding_orders_customerId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"erp_moulding_orders\"\nADD CONSTRAINT \"erp_moulding_orders_customerId_fkey\"\nFOREIGN KEY (\"customerId\")\nREFERENCES \"public\".\"erp_customers\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"erp_moulding_orders_customerId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_moulding_orders_customerId_fkey",
+          "public",
+          "\"public\".\"erp_moulding_orders\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.erp_moulding_stock_movements.erp_moulding_stock_movements_itemId_fkey",
+    "label": "Add foreign key \"erp_moulding_stock_movements_itemId_fkey\" on \"erp_moulding_stock_movements\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "erp_moulding_stock_movements_itemId_fkey",
+        "table": "erp_moulding_stock_movements"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"erp_moulding_stock_movements_itemId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_moulding_stock_movements_itemId_fkey",
+          "public",
+          "\"public\".\"erp_moulding_stock_movements\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"erp_moulding_stock_movements_itemId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"erp_moulding_stock_movements\"\nADD CONSTRAINT \"erp_moulding_stock_movements_itemId_fkey\"\nFOREIGN KEY (\"itemId\")\nREFERENCES \"public\".\"erp_moulding_items\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"erp_moulding_stock_movements_itemId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_moulding_stock_movements_itemId_fkey",
+          "public",
+          "\"public\".\"erp_moulding_stock_movements\""
+        ]
+      }
+    ]
+  }
+]

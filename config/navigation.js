@@ -6,6 +6,7 @@
 import {
   BarChart3,
   Boxes,
+  Cog,
   ClipboardCheck,
   ClipboardList,
   Factory,
@@ -79,6 +80,23 @@ export const NAV_GROUPS = [
         children: [
           { label: "Shipments", href: "/dispatch/shipments" },
           { label: "Gate passes", href: "/dispatch/gate-passes" },
+        ],
+      },
+    ],
+  },
+  // Injection moulding (D-079): a separate business, not mixed with the zipper flow.
+  {
+    title: "Injection moulding",
+    items: [
+      {
+        label: "Injection moulding",
+        href: "/moulding",
+        icon: Cog,
+        children: [
+          { label: "Moulding orders", href: "/moulding/orders" },
+          { label: "New moulding order", href: "/moulding/orders/new" },
+          { label: "Moulding products", href: "/moulding/products" },
+          { label: "Moulding inventory", href: "/moulding/inventory" },
         ],
       },
     ],

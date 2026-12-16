@@ -156,6 +156,7 @@ model Customer {
   salesOrders SalesOrder[]
   invoices    Invoice[]
   oldEntries  CustomerLedgerEntry[]
+  mouldingOrders MouldingOrder[]
 
   @@index([name])
   @@map("erp_customers")
@@ -2062,4 +2063,115 @@ model CostingRecord {
   @@index([source, reference], where: "\"source\" = 'INVOICE'", unique: true, name: "erp_costing_records_one_per_invoice")
   @@check(expression: "\"source\" IN ('QUICK', 'INVOICE')", name: "erp_costing_records_source")
   @@map("erp_costing_records")
+}
+
+
+// Injection moulding (D-079): a business of its own, kept apart from the
+// zipper flow (no zipper production stages, stock or invoices). Its items
+// are finished products (tipping, wax tagstring ...) and raw material; the
+// process stages are a placeholder list in config/moulding.js until the
+// owner confirms them.
+model MouldingItem {
+  id           Uuid              @id @default(uuid())
+  code         String            @unique
+  name         String
+  kind         String            @default("PRODUCT")
+  category     String
+  color        String?
+  size         String?
+  unit         String            @default("Pcs")
+  unitPrice    Decimal           @default(0)
+  // A small picture (data URL, at most ~300 KB) shown on the order sheet and invoice.
+  image        String?
+  onHand       Decimal           @default(0)
+  minimumStock Decimal           @default(0)
+  status       String            @default("ACTIVE")
+  createdAt    TimestamptzString @default(now())
+  updatedAt    TimestamptzString @default(now())
+
+  movements  MouldingStockMovement[]
+  orderLines MouldingOrderLine[]
+
+  @@index([kind, category])
+  @@index([name])
+  @@check(expression: "\"kind\" IN ('PRODUCT', 'RAW_MATERIAL')", name: "erp_moulding_items_kind")
+  @@check(expression: "\"status\" IN ('ACTIVE', 'INACTIVE')", name: "erp_moulding_items_status")
+  @@check(expression: "\"onHand\" >= 0 AND \"minimumStock\" >= 0 AND \"unitPrice\" >= 0", name: "erp_moulding_items_nonnegative")
+  @@map("erp_moulding_items")
+}
+
+// Every change to a moulding item's stock, kept as written (never edited).
+model MouldingStockMovement {
+  id           Uuid              @id @default(uuid())
+  itemId       Uuid
+  movementType String
+  quantity     Decimal
+  balanceAfter Decimal
+  reference    String?
+  note         String?
+  createdBy    Uuid
+  createdAt    TimestamptzString @default(now())
+
+  item MouldingItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@index([itemId, createdAt])
+  @@check(expression: "\"movementType\" IN ('RECEIPT', 'ISSUE', 'ADJUSTMENT')", name: "erp_moulding_stock_movements_type")
+  @@check(expression: "\"quantity\" <> 0 AND \"balanceAfter\" >= 0", name: "erp_moulding_stock_movements_quantity")
+  @@map("erp_moulding_stock_movements")
+}
+
+// A moulding order; the same sheet prints as the order sheet (no rates)
+// and as the invoice (rates and GST). Number INJ-YY-NNNN.
+model MouldingOrder {
+  id               Uuid              @id @default(uuid())
+  orderNumber      String            @unique
+  customerId       Uuid
+  customerPo       String?
+  orderDate        String
+  deliveryDate     String?
+  status           String            @default("DRAFT")
+  stage            String?
+  invoiceType      String            @default("SALES_TAX")
+  paymentTermsDays Int               @default(30)
+  notes            String?
+  subtotal         Decimal           @default(0)
+  taxTotal         Decimal           @default(0)
+  totalAmount      Decimal           @default(0)
+  createdBy        Uuid
+  createdAt        TimestamptzString @default(now())
+  updatedAt        TimestamptzString @default(now())
+
+  customer Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  lines    MouldingOrderLine[]
+
+  @@index([customerId])
+  @@index([orderDate])
+  @@index([status])
+  @@check(expression: "\"status\" IN ('DRAFT', 'CONFIRMED', 'CANCELLED')", name: "erp_moulding_orders_status")
+  @@check(expression: "\"invoiceType\" IN ('SALES_TAX', 'NON_TAX')", name: "erp_moulding_orders_invoice_type")
+  @@check(expression: "\"paymentTermsDays\" BETWEEN 0 AND 365", name: "erp_moulding_orders_terms")
+  @@map("erp_moulding_orders")
+}
+
+// Order sheet columns (D-079): Sr#, product, image (the item's), colour, size, unit, quantity.
+model MouldingOrderLine {
+  id          Uuid    @id @default(uuid())
+  orderId     Uuid
+  lineNo      Int
+  itemId      Uuid?
+  productName String
+  color       String?
+  size        String?
+  unit        String
+  quantity    Decimal
+  unitPrice   Decimal @default(0)
+  lineTotal   Decimal @default(0)
+
+  order MouldingOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  item  MouldingItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+
+  @@unique([orderId, lineNo])
+  @@index([itemId])
+  @@check(expression: "\"quantity\" > 0 AND \"unitPrice\" >= 0 AND \"lineTotal\" >= 0", name: "erp_moulding_order_lines_amounts")
+  @@map("erp_moulding_order_lines")
 }

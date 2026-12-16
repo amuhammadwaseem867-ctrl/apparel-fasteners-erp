@@ -1800,3 +1800,35 @@ navigation.
   line. Each fix is written as a note on that costing.
 - ALU-26-795, 797 and 798 Rev carry Aug/Oct dates on the files and are
   saved with those dates.
+
+## D-079 Injection moulding: a separate section (2026-12-16)
+
+- Owner: injection moulding is a different business with a different
+  process; keep it apart from zippers, record it now, adjust it later.
+  Menu: Injection moulding → Moulding orders, New moulding order,
+  Moulding products, Moulding inventory.
+- Own tables (erp_moulding_items, erp_moulding_stock_movements,
+  erp_moulding_orders, erp_moulding_order_lines; migration
+  20261216T1248_injection_moulding, additive only). Nothing touches the
+  zipper products, stock, production, invoices or customer ledger;
+  customers are the shared customer list.
+- Items: products (tipping, wax tagstring …) and raw material (granules,
+  masterbatch, string, wax …): code, name, category, colour, size, unit,
+  rate, minimum stock and a small picture.
+- Inventory: receive, issue and count per item; every change is kept as a
+  movement with the balance after it; stock never goes below zero.
+- Orders are numbered INJ-YY-NNNN. Order sheet columns: Sr#, Product,
+  Image (the item's picture), Colour, Size, Unit, Quantity; the rate is
+  only for the invoice. Draft orders can be edited; confirm and cancel
+  (with a reason) need sales:approve.
+- Printouts: ORDER SHEET (no rates) and the invoice in the AF7 layout with
+  the same columns plus Rate and Amount, GST 18% or non sales tax. The
+  invoice is a printout of the moulding order: not posted to receivables
+  or the ledger yet.
+- Process: MOULDING_STAGES in config/moulding.js is a placeholder (Order
+  received, Production, Quality check, Packing, Delivered) until the owner
+  confirms the moulding process; an order stores only its stage key.
+- Permissions reuse the existing ones: products:* for items, inventory:*
+  for stock (counts need inventory:adjust), sales:* for orders.
+- Live: run `npm run go-live` on the PC to add the tables; until then the
+  moulding pages show an error and the zipper ERP works as before.
