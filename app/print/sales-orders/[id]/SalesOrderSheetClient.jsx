@@ -40,8 +40,8 @@ export default function SalesOrderSheetClient({ id }) {
       <Af7Page
         company={company}
         title="ORDER SHEET"
-        // Like AF7's own order sheet: only the invoice no. (the order number) and the date; no customer, PO or prices.
-        subtitle={<Af7Fields rows={[["Invoice no.", order.orderNumber], ["Dated", day(order.orderDate)]]} />}
+        // Like AF7's own order sheet: the invoice no. (the order number), the date and the delivery date; no customer, PO or prices.
+        subtitle={<Af7Fields rows={[["Invoice no.", order.orderNumber], ["Dated", day(order.orderDate)], ["Delivery date", order.deliveryDate ? day(order.deliveryDate) : ""]]} />}
       >
         {order.status === "DRAFT" && <p className="af7__notice">NOT CONFIRMED: this order is still a draft.</p>}
         {order.status === "CANCELLED" && <p className="af7__notice">CANCELLED: do not produce.</p>}

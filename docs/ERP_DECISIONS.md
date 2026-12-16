@@ -1740,3 +1740,10 @@ navigation.
 - Owner: the "Costed value" column is called "Sale value" on the
   Monthly summary page, its printout and its Excel (the value, before
   GST, of the sales in the costing history). Only the label changes.
+
+## D-073 Delivery date on the order sheet (2026-12-16)
+
+- The order form already had "Required delivery date" (saved on the
+  order). The printed ORDER SHEET now shows it under Invoice no. and
+  Dated ("Delivery date"; a blank line to write on when none is set),
+  and the Sales orders list shows it under the order date.

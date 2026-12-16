@@ -375,7 +375,10 @@ export default function OrdersPage() {
                         </strong>
                       </td>
 
-                      <td>{order.orderDate}</td>
+                      <td>
+                        {order.orderDate}
+                        {order.deliveryDate && <small style={{ display: "block", whiteSpace: "nowrap" }}>Delivery {order.deliveryDate}</small>}
+                      </td>
 
                       <td className="order-list__numeric">
                         {order.items}
