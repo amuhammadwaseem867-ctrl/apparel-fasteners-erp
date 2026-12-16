@@ -64,7 +64,6 @@ export default function ShipmentClient({ id }) {
             </>
           )}
           {shipment.status === "DISPATCHED" && <Button variant="primary" onClick={() => setDelivering(true)}>Confirm delivery</Button>}
-          <Link className="inv-link-button" href={`/print/shipments/${shipment.id}`}>Print delivery challan</Link>
         </div>
       </header>
 

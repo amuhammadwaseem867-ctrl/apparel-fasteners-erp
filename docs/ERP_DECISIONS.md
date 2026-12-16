@@ -1774,3 +1774,12 @@ navigation.
 - Owner: "swiftcode hata do". The SWIFT code field is gone from the
   company profile (settings form and schema) and from the invoice's
   bank details. A value saved earlier is simply dropped on the next read.
+
+## D-077 Delivery challan removed (2026-12-16)
+
+- Owner: "remove delivery chalan". The printable delivery challan
+  (/print/shipments/[id]) and its "Print delivery challan" button on the
+  shipment page are gone, and the "Delivery challan" line is no longer on
+  the invoice print or the invoice Excel. Shipments themselves (dispatch,
+  delivery, gate pass, invoicing) work as before; the gate pass is the
+  document that goes with the goods.

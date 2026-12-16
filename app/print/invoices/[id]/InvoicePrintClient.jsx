@@ -172,7 +172,6 @@ export default function InvoicePrintClient({ id }) {
             <Af7Fields rows={[
               ["Date", day(invoice.invoiceDate)],
               ["Order no.", invoice.salesOrderNumber],
-              ["Delivery challan", invoice.shipmentNumber],
               ["Due date", day(invoice.dueDate)],
               ["NTN #", invoice.companyNtn],
             ]} />

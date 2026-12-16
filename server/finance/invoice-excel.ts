@@ -50,7 +50,6 @@ export async function invoiceWorkbook(id: string) {
     ["Customer STRN #", invoice.customerStrn],
     ["Customer PO #", invoice.customerPo],
     ["Order no.", invoice.salesOrderNumber],
-    ["Delivery challan", invoice.shipmentNumber],
   ];
   for (const [label, value] of fields) {
     if (!value) continue;

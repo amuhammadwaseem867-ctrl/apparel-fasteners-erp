@@ -39,7 +39,7 @@ export default function DispatchOverviewPage() {
         <ul style={{ margin: 0, padding: "12px 32px", fontSize: 13 }}>
           <li><Link href="/dispatch/ready">Ready for delivery</Link>: packed lists by sales order.</li>
           <li><Link href="/dispatch/dispatch">Dispatch</Link>: draft shipments to dispatch.</li>
-          <li><Link href="/dispatch/shipments">Shipments</Link>: all shipments and delivery challans.</li>
+          <li><Link href="/dispatch/shipments">Shipments</Link>: all shipments.</li>
           <li><Link href="/dispatch/delivered">Delivered</Link>: confirmed deliveries.</li>
         </ul>
       </section>
