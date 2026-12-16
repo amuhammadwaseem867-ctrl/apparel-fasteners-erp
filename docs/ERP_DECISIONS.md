@@ -1783,3 +1783,20 @@ navigation.
   the invoice print or the invoice Excel. Shipments themselves (dispatch,
   delivery, gate pass, invoicing) work as before; the gate pass is the
   document that goes with the goods.
+
+## D-078 Mid Nov to Mid Dec invoice costings (2026-12-16)
+
+- 39 invoices / proformas from Mid_Nov_to_Mid_Dec_Invoices.zip (327
+  lines) were costed and saved to the live Costing history as
+  QC-2026-000288 … QC-2026-000326, through the one-time token route
+  (removed again; token disabled). Every invoice's line total matched its
+  own Total row.
+- Fixes made while reading: AF-26-1183 dated 18-Jun on the file, saved
+  as 18-Nov (between AF-26-1182 16-Nov and AF-26-1184 19-Nov);
+  AF-26-1196 "12/02/2026" read as 2-Dec (and it is priced in USD, so
+  "no prices"); AF-26-1202 (a copy of AF-26-1205) has no item name, taken
+  from AF-26-1205, and its 14 unpriced leftover rows (2,304 pcs) are not
+  billed and were left out; ALU-26-797's unlabelled total row is not a
+  line. Each fix is written as a note on that costing.
+- ALU-26-795, 797 and 798 Rev carry Aug/Oct dates on the files and are
+  saved with those dates.
