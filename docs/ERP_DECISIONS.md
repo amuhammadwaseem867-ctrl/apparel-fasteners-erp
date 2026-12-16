@@ -1747,3 +1747,16 @@ navigation.
   order). The printed ORDER SHEET now shows it under Invoice no. and
   Dated ("Delivery date"; a blank line to write on when none is set),
   and the Sales orders list shows it under the order date.
+
+## D-074 Edit before print (2026-12-16)
+
+- Every printable document (invoice, order sheet, gate pass, packing
+  list, delivery challan, costing, receipts, credit notes, purchase
+  orders, payroll, stock slips, job cards, monthly summary...) has an
+  "✎ Edit before print" button (bottom right, from the print layout).
+  It makes the document editable in the browser: any text, number or
+  date can be changed for that printout, then "Print".
+- Nothing is saved: the record stays as it is (issued invoices are still
+  never edited), "Undo changes" or a reload brings the saved document
+  back, and totals do not recalculate when a number is changed. The
+  button, the note and the dashed edit border never print.

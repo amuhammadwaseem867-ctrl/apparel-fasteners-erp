@@ -308,3 +308,76 @@
     box-shadow: none;
   }
 }
+
+/* Edit before print (D-074): a floating control, never printed. */
+.print-edit {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 50;
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  max-width: 360px;
+}
+
+.print-edit__note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff7e0;
+  border: 1px solid #e3c26b;
+  color: #4a3a07;
+  font-size: 12px;
+  line-height: 1.4;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.15);
+}
+
+.print-edit__buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.print-edit button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #1f2a44;
+  border-radius: 8px;
+  background: #fff;
+  color: #1f2a44;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.15);
+}
+
+.print-edit button.print-edit__on {
+  background: #1f2a44;
+  color: #fff;
+}
+
+.print-edit button:focus-visible {
+  outline: 3px solid #93b4ff;
+  outline-offset: 2px;
+}
+
+.print-doc__page[contenteditable="true"] {
+  outline: 2px dashed #e3a008;
+  outline-offset: 6px;
+  cursor: text;
+}
+
+.print-doc__page[contenteditable="true"]:focus {
+  outline-color: #b45309;
+}
+
+@media print {
+  .print-edit {
+    display: none !important;
+  }
+
+  .print-doc__page[contenteditable="true"] {
+    outline: none;
+  }
+}

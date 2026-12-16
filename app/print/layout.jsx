@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
+import PrintEditToggle from "@/components/print/PrintEditToggle";
 import { getCurrentUser } from "@/server/auth/auth.service";
 
 import "./print.css";
@@ -26,7 +27,12 @@ async function AuthenticatedPrint({ children }) {
     redirect("/login");
   }
 
-  return children;
+  return (
+    <>
+      {children}
+      <PrintEditToggle />
+    </>
+  );
 }
 
 export default function PrintLayout({ children }) {
