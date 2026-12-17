@@ -43,3 +43,10 @@ test("a long pasted search is cut to 120 characters, not refused", async () => {
   const parsed = costingRecordQuerySchema.parse({ search: `  ${"AF-26-1183 ".repeat(40)}` });
   assert.equal(parsed.search.length, 120);
 });
+
+test("a costing date must be a real date (D-083)", async () => {
+  const { costingRecordEditSchema } = await import("../../server/costing/costing.service.ts");
+  assert.ok(costingRecordEditSchema.safeParse({ documentDate: "2026-11-18" }).success);
+  assert.ok(!costingRecordEditSchema.safeParse({ documentDate: "18-11-2026" }).success);
+  assert.ok(!costingRecordEditSchema.safeParse({ documentDate: "2026-13-40" }).success);
+});

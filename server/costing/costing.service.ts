@@ -344,24 +344,51 @@ export async function getCostingRecord(id: string) {
 }
 
 export const costingRecordEditSchema = z.object({
-  customerName: z.string().trim().max(160),
+  customerName: z.string().trim().max(160).optional(),
   reference: z.string().trim().max(80).optional(),
+  // D-083: the costing's date can be corrected.
+  documentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-11-18.").refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), "Not a real date.").optional(),
 });
 
-/* Sets the customer (and, for a quick costing, the reference); the printout follows. */
+/*
+ * Sets the customer, the date (D-083) and, for a quick costing, the
+ * reference; the printout follows. An invoice costing moved into another
+ * month is costed again with that month's rates (D-080).
+ */
 export async function updateCostingRecord(id: string, input: unknown, actorId: string) {
   const record = await getCostingRecord(id);
   const parsed = costingRecordEditSchema.safeParse(input);
   if (!parsed.success) throw new AppError("Costing validation failed.", { code: "VALIDATION_FAILED", status: 400, details: parsed.error.issues });
-  const customerName = parsed.data.customerName;
+  const customerName = parsed.data.customerName ?? record.customerName;
   const reference = record.source === "QUICK" && parsed.data.reference !== undefined ? parsed.data.reference : record.reference;
-  const data = { ...record.data, order: { ...record.data.order, customerName: customerName || "—", orderNumber: reference || "—" } };
+  const documentDate = parsed.data.documentDate ?? String(record.documentDate).slice(0, 10);
+  let data = { ...record.data, order: { ...record.data.order, customerName: customerName || "—", orderNumber: reference || "—", orderDate: documentDate } };
+  let totals: { pieces: string; revenue: string; materialCost: string; profit: string; notCostedRevenue: string } | null = null;
+  if (record.source === "INVOICE" && monthOf(documentDate) !== monthOf(record.documentDate)) {
+    const invoice = savedInvoice({ recordNumber: record.recordNumber, reference: record.reference, documentDate, customerName }, record.data);
+    const costing = invoiceCosting(invoice, await getCostingRates(monthOf(documentDate)));
+    data = { ...record.data, ...costing.data, recordNumber: record.recordNumber, order: { ...costing.data.order, customerName: customerName || "—" } };
+    totals = {
+      pieces: String(costing.totals.pieces), revenue: money(costing.totals.revenue), materialCost: money(costing.totals.materialCost),
+      profit: money(costing.totals.profit), notCostedRevenue: money(costing.notCostedRevenue),
+    };
+  }
   await db.transaction(async (tx) => {
     await rows(tx, db.raw.sql`
-      update erp_costing_records set "customerName" = nullif(${customerName}, ''), reference = nullif(${reference}, ''), data = ${JSON.stringify(data)}
+      update erp_costing_records set "customerName" = nullif(${customerName}, ''), reference = nullif(${reference}, ''), "documentDate" = ${documentDate},
+        data = ${JSON.stringify(data)}
       where id = ${id}::uuid returning id
     `.returnsRow({ id: "pg/uuid@1" }).build());
-    await recordAuditEvent({ actorId, action: "COSTING_UPDATED", entityType: "CostingRecord", entityId: id, metadata: { recordNumber: record.recordNumber, customerName } }, tx);
+    if (totals) {
+      await rows(tx, db.raw.sql`
+        update erp_costing_records set pieces = ${totals.pieces}::numeric, revenue = ${totals.revenue}::numeric, "materialCost" = ${totals.materialCost}::numeric,
+          profit = ${totals.profit}::numeric, "notCostedRevenue" = ${totals.notCostedRevenue}::numeric
+        where id = ${id}::uuid returning id
+      `.returnsRow({ id: "pg/uuid@1" }).build());
+    }
+    await recordAuditEvent({ actorId, action: "COSTING_UPDATED", entityType: "CostingRecord", entityId: id, metadata: {
+      recordNumber: record.recordNumber, customerName, ...(documentDate !== String(record.documentDate).slice(0, 10) ? { documentDate, previousDate: record.documentDate, recosted: Boolean(totals) } : {}),
+    } }, tx);
   });
   return getCostingRecord(id);
 }

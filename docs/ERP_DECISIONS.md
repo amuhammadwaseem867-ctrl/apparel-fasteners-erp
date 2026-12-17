@@ -1879,3 +1879,13 @@ navigation.
 - If the costing cannot be worked out (e.g. no gauge in the item names),
   the order sheet prints as before, without the table. The costing
   document keeps its own stock-out receipt without boxes.
+
+## D-083 Costing date editable in Costing history (2026-12-17)
+
+- Owner: the date of a saved costing can be changed.
+- Costing history: "Edit" beside each date (sales:update) opens a date
+  box; Save or Enter keeps it, Cancel or Esc leaves it. The printout,
+  Excel and month filters follow the new date; the change is audited
+  with the old date.
+- An invoice costing moved into another month is costed again with that
+  month's rates (D-080). A quick costing keeps its numbers.

@@ -104,6 +104,24 @@ export default function CostingHistoryPage() {
     }
   }
 
+  /* The date of a costing (D-083); an invoice costing moved into another month is costed with that month's rates. */
+  const [editingDate, setEditingDate] = useState(null);
+  async function saveDate(row, value) {
+    if (!value || value === String(row.documentDate).slice(0, 10)) {
+      setEditingDate(null);
+      return;
+    }
+    try {
+      await apiRequest(`/api/costing/records/${row.id}`, { method: "PATCH", body: JSON.stringify({ documentDate: value }) });
+      const movedMonth = value.slice(0, 7) !== String(row.documentDate).slice(0, 7);
+      setMessage(`${row.recordNumber}: date set to ${day(value)}.${movedMonth && row.source === "INVOICE" ? " Costed again with that month's rates." : ""}`);
+      setEditingDate(null);
+      list.reload();
+    } catch (cause) {
+      setMessage(cause.message);
+    }
+  }
+
   async function editCustomer(row) {
     const name = window.prompt(`Customer for ${row.recordNumber} (${row.reference || "no reference"}):`, row.customerName);
     if (name === null) return;
@@ -164,7 +182,19 @@ export default function CostingHistoryPage() {
                       {data.records.map((row) => (
                         <tr key={row.id}>
                           <td data-label="Costing no."><Link href={`/print/costing/records/${row.id}`}>{row.recordNumber}</Link></td>
-                          <td data-label="Date">{day(row.documentDate)}</td>
+                          <td data-label="Date">
+                            {editingDate?.id === row.id ? (
+                              <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+                                <input type="date" aria-label={`Date of ${row.recordNumber}`} value={editingDate.value} autoFocus
+                                  onChange={(event) => setEditingDate({ id: row.id, value: event.target.value })}
+                                  onKeyDown={(event) => { if (event.key === "Enter") saveDate(row, editingDate.value); if (event.key === "Escape") setEditingDate(null); }} />
+                                <button type="button" className="inv-link-button" onClick={() => saveDate(row, editingDate.value)}>Save</button>
+                                <button type="button" className="inv-link-button" onClick={() => setEditingDate(null)}>Cancel</button>
+                              </span>
+                            ) : (
+                              <>{day(row.documentDate)}{can("sales:update") && <> <button type="button" className="inv-link-button" onClick={() => setEditingDate({ id: row.id, value: String(row.documentDate).slice(0, 10) })}>Edit</button></>}</>
+                            )}
+                          </td>
                           <td data-label="Type">{row.source === "INVOICE" ? "Invoice" : "Quick"}</td>
                           <td data-label="Reference">{row.reference || "—"}</td>
                           <td data-label="Customer">{row.customerName || <span title="No customer name on the invoice">—</span>}{can("sales:update") && <> <button type="button" className="inv-link-button" onClick={() => editCustomer(row)}>{row.customerName ? "Edit" : "Add"}</button></>}</td>
