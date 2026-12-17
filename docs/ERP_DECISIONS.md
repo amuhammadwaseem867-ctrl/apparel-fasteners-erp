@@ -1864,3 +1864,18 @@ navigation.
   Excel) print that account; sales tax invoices keep the first one.
   While the non sales tax group is empty, non sales tax invoices print
   the sales tax account as before. The two are never mixed field by field.
+
+## D-082 Stock-out receipt on the order sheet, with tick boxes (2026-12-17)
+
+- Owner: add the costing's "Stock-out receipt · inventory issued to
+  production" table under the order sheet, with a check box at the end of
+  every row.
+- The printed order sheet (section 2) lists the material the store issues
+  for the order (tape, brass, bottom stops, pin boxes, sliders, top stops
+  …), worked out from the order's costing with the current rates; item
+  code, rack location and remarks are left blank to fill in by hand.
+- Each row ends in an "Issued" box: tick it on screen before printing, or
+  leave it empty to tick by hand. Ticks are not saved.
+- If the costing cannot be worked out (e.g. no gauge in the item names),
+  the order sheet prints as before, without the table. The costing
+  document keeps its own stock-out receipt without boxes.

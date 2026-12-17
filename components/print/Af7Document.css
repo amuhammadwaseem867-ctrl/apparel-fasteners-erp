@@ -132,6 +132,17 @@
   text-align: center;
 }
 
+/* A box to tick by hand or on screen (stock-out receipt on the order sheet, D-082). */
+.af7__check {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--af7-navy);
+  vertical-align: middle;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
 /* Long lists (stock list, stock card): smaller type so a row stays on one line. */
 .af7__table--compact th,
 .af7__table--compact td {

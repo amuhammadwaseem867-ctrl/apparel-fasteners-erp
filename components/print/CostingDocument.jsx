@@ -16,6 +16,42 @@ const pkr = (value) => n(value, 2);
 export const sectionLabel = (section) => `#${section.gauge} ${section.end}${section.material === "Aluminium" ? " · Aluminium" : ""}${
   section.chainSource === "no-chain" ? " · customer's chain" : section.chainSource === "plating-only" ? " · plating job" : ""}`;
 
+const ISSUED_KEYS = ["tape", "brass", "aluminium-chain", "aluminium-teeth", "aluminium-teeth-plain", "bottom-stop", "pin-box", "two-way-pin-box", "puller", "top-stop"];
+
+/* The items the store hands out for the costed sections (the master sheet's stock-out receipt). */
+export function issuedItems(sections) {
+  return (sections ?? []).flatMap((section) => section.items
+    .filter((item) => ISSUED_KEYS.includes(item.key))
+    .map((item) => ({ ...item, label: `${sectionLabel(section)} · ${item.name}` })));
+}
+
+/*
+ * Stock-out receipt · inventory issued to production. With `checkboxes`
+ * (the order sheet, D-082) each row ends in a box to tick when the item is
+ * handed out: tickable on screen and printed as an empty or ticked box.
+ */
+export function StockOutReceipt({ items, number, checkboxes = false }) {
+  return (
+    <Af7Section number={number} title="Stock-out receipt · inventory issued to production">
+      <table className="af7__table">
+        <thead><tr><th>#</th><th>Item description</th><th>Quantity issued</th><th>UOM</th><th>Item code</th><th>Rack location</th><th>Remarks</th>{checkboxes && <th>Issued</th>}</tr></thead>
+        <tbody>
+          {items.map((item, index) => (
+            <tr key={`${item.label}-${index}`}>
+              <td className="center">{index + 1}</td>
+              <td>{item.label}</td>
+              <td className="num">{n(item.total, item.unit === "Pcs" ? 0 : 3)}</td>
+              <td className="center">{item.unit}</td>
+              <td /><td /><td />
+              {checkboxes && <td className="center"><input type="checkbox" className="af7__check" aria-label={`${item.label} issued`} /></td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Af7Section>
+  );
+}
+
 function Section({ section, number }) {
   const brass = section.material !== "Aluminium" && (section.chainSource ?? "full") === "full";
   const unit = section.countUnit === "Mtr" ? "m" : "pcs";
@@ -119,9 +155,7 @@ function Section({ section, number }) {
 
 export default function CostingDocument({ data, company }) {
   const { order, sections, skipped, totals } = data;
-  const issued = sections.flatMap((section) => section.items
-    .filter((item) => ["tape", "brass", "aluminium-chain", "aluminium-teeth", "aluminium-teeth-plain", "bottom-stop", "pin-box", "two-way-pin-box", "puller", "top-stop"].includes(item.key))
-    .map((item) => ({ ...item, label: `${sectionLabel(section)} · ${item.name}` })));
+  const issued = issuedItems(sections);
 
   return (
     <Af7Page
@@ -168,24 +202,7 @@ export default function CostingDocument({ data, company }) {
       {sections.length === 0 && <p className="af7__notice">No line could be costed. Each line needs a gauge in its item name (e.g. #5), a size and a quantity.</p>}
       {sections.map((section, index) => <Section key={sectionLabel(section) + section.countUnit} section={section} number={index + 2} />)}
 
-      {issued.length > 0 && (
-        <Af7Section number={sections.length + 2} title="Stock-out receipt · inventory issued to production">
-          <table className="af7__table">
-            <thead><tr><th>#</th><th>Item description</th><th>Quantity issued</th><th>UOM</th><th>Item code</th><th>Rack location</th><th>Remarks</th></tr></thead>
-            <tbody>
-              {issued.map((item, index) => (
-                <tr key={`${item.label}-${index}`}>
-                  <td className="center">{index + 1}</td>
-                  <td>{item.label}</td>
-                  <td className="num">{n(item.total, item.unit === "Pcs" ? 0 : 3)}</td>
-                  <td className="center">{item.unit}</td>
-                  <td /><td /><td />
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Af7Section>
-      )}
+      {issued.length > 0 && <StockOutReceipt items={issued} number={sections.length + 2} />}
 
       <div className="af7__spacer" />
       <Af7Section number={sections.length + 3} title="Authorization / signature">
