@@ -17,6 +17,19 @@ import "@/components/inventory/InventoryWorkspace.css";
 
 const n = (value, digits = 2) => Number(value ?? 0).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const day = (value) => (value ? new Date(`${String(value).slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "");
+const monthLabel = (month) => new Date(`${month}-01T00:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+/* The first and last day of a month (YYYY-MM). */
+const monthRange = (month) => {
+  const [year, number] = month.split("-").map(Number);
+  const last = new Date(Date.UTC(year, number, 0)).getUTCDate();
+  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}` };
+};
+/* The month the From/To range covers exactly, if it is one whole month. */
+const wholeMonth = ({ from, to }) => {
+  if (!from || from.slice(8) !== "01") return "";
+  const month = from.slice(0, 7);
+  return monthRange(month).to === to ? month : "";
+};
 const margin = (row) => (Number(row.revenue) > 0 ? `${n((Number(row.profit) / Number(row.revenue)) * 100, 1)}%` : "—");
 
 export default function CostingHistoryPage() {
@@ -27,6 +40,11 @@ export default function CostingHistoryPage() {
   const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== "" && value !== null).map(([key, value]) => [key, String(value)]));
   const list = useApiData(`/api/costing/records?${query}`);
   const set = (key) => (event) => setFilters((current) => ({ ...current, [key]: event.target.value, page: 1 }));
+  const month = wholeMonth(filters);
+  const setMonth = (event) => {
+    const value = event.target.value;
+    setFilters((current) => ({ ...current, ...(value ? monthRange(value) : { from: "", to: "" }), page: 1 }));
+  };
 
   async function remove(row) {
     if (!window.confirm(`Delete ${row.recordNumber}? Only this saved quick costing goes.`)) return;
@@ -39,26 +57,38 @@ export default function CostingHistoryPage() {
     }
   }
 
-  /* Re-costs every saved invoice costing with the current Costing rates, a batch at a time. */
+  /*
+   * Re-costs the saved invoice costings in the From/To range (all of them when
+   * no dates are set), each with the rates of its own month, a batch at a time.
+   * A costing that cannot be read is listed and skipped; the rest carry on.
+   */
   async function recalculate() {
-    if (!window.confirm("Recalculate every invoice costing with the current Costing rates? Numbers, dates and customers stay; costs and profit are updated.")) return;
+    const { from, to } = filters;
+    const scope = month ? `of ${monthLabel(month)}` : from || to ? `from ${from ? day(from) : "the start"} to ${to ? day(to) : "today"}` : "(all dates)";
+    if (!window.confirm(`Recalculate the invoice costings ${scope}? Each uses its own month's Costing rates (or the general rates). Numbers, dates and customers stay; costs and profit are updated.`)) return;
     setRecalculating(true);
     setMessage("Recalculating… starting");
+    const failed = [];
+    let updated = 0;
     try {
       let offset = 0;
       for (;;) {
         // A batch that takes over 90 seconds is stopped and reported, never left hanging.
         const response = await apiRequest("/api/costing/records/recalculate", {
-          method: "POST", body: JSON.stringify({ offset, limit: 10 }), signal: AbortSignal.timeout(90000),
+          method: "POST", body: JSON.stringify({ offset, limit: 10, from, to }), signal: AbortSignal.timeout(90000),
         }).catch((cause) => {
           throw cause?.name === "TimeoutError" ? new Error(`no answer from the server after 90 seconds at ${offset}`) : cause;
         });
         const step = response.data ?? response;
+        updated += step.recalculated ?? 0;
+        failed.push(...(step.failed ?? []));
         offset = step.next;
         setMessage(`Recalculating… ${Math.min(offset, step.total)} of ${step.total}`);
         if (step.done) break;
       }
-      setMessage("All invoice costings recalculated with the current rates.");
+      setMessage(failed.length
+        ? `${updated} invoice costings recalculated. ${failed.length} skipped (could not be read): ${failed.map((row) => `${row.recordNumber}${row.reference ? ` (${row.reference})` : ""}: ${row.reason}`).join("; ")}`
+        : `${updated} invoice costings ${scope} recalculated.`);
       list.reload();
     } catch (cause) {
       setMessage(`Stopped: ${cause.message}. Press Recalculate again to finish; it is safe to repeat.`);
@@ -89,7 +119,7 @@ export default function CostingHistoryPage() {
           <p>Every saved costing, from quick costing or an invoice. Print any of them again; no order or invoice is made.</p>
         </div>
         <div className="inv-header__actions">
-          {can("sales:update") && <button type="button" className="inv-link-button" disabled={recalculating} onClick={recalculate}>{recalculating ? "Recalculating…" : "Recalculate with current rates"}</button>}
+          {can("sales:update") && <button type="button" className="inv-link-button" disabled={recalculating} onClick={recalculate}>{recalculating ? "Recalculating…" : month ? `Recalculate ${monthLabel(month)}` : filters.from || filters.to ? "Recalculate these dates" : "Recalculate with current rates"}</button>}
           <a className="inv-link-button" href={`/api/costing/records/excel?${new URLSearchParams(Object.entries(filters).filter(([key, value]) => key !== "page" && value !== "").map(([key, value]) => [key, String(value)]))}`} download title="Every costing in this list (all pages), with its cost items">Download Excel</a>
           <Link className="inv-link-button" href="/sales/costing-rates">Costing rates</Link>
           <Link className="inv-link-button inv-link-button--primary" href="/sales/quick-costing">New quick costing</Link>
@@ -111,6 +141,7 @@ export default function CostingHistoryPage() {
           <div className="inv-field"><label htmlFor="ch-source">Type</label>
             <select id="ch-source" value={filters.source} onChange={set("source")}><option value="">All</option><option value="INVOICE">From invoices</option><option value="QUICK">Quick costing</option></select>
           </div>
+          <div className="inv-field"><label htmlFor="ch-month">Month</label><input id="ch-month" type="month" value={month} onChange={setMonth} /></div>
           <div className="inv-field"><label htmlFor="ch-from">From</label><input id="ch-from" type="date" value={filters.from} onChange={set("from")} /></div>
           <div className="inv-field"><label htmlFor="ch-to">To</label><input id="ch-to" type="date" value={filters.to} onChange={set("to")} /></div>
         </div>

@@ -58,10 +58,66 @@ export const costingRatesSchema = z.object({
   if (new Set(gauges).size !== gauges.length) context.addIssue({ code: "custom", path: ["gauges"], message: "Each gauge only once." });
 });
 
-export async function getCostingRates(): Promise<CostingRates & { configured: boolean }> {
+/*
+ * Monthly rates (D-080): a month (YYYY-MM) can have its own rates, kept under
+ * "costing.rates.YYYY-MM". A costing dated in that month uses them; months
+ * without their own rates use the general rates ("costing.rates").
+ */
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+export const monthSchema = z.string().trim().regex(MONTH, "Use a month like 2026-11.");
+const keyFor = (month?: string | null) => (month ? `${KEY}.${month}` : KEY);
+export const monthOf = (date: unknown) => {
+  const month = String(date ?? "").slice(0, 7);
+  return MONTH.test(month) ? month : null;
+};
+
+type LoadedRates = CostingRates & { configured: boolean; month: string | null; monthConfigured: boolean };
+
+export async function getCostingRates(month?: string | null): Promise<LoadedRates> {
+  const wanted = month ? monthSchema.parse(month) : null;
+  if (wanted) {
+    const own = await db.orm.public.AppSetting.where({ key: keyFor(wanted) }).first();
+    if (own) return { ...readRates(own.value), configured: true, month: wanted, monthConfigured: true };
+  }
   const row = await db.orm.public.AppSetting.where({ key: KEY }).first();
-  if (!row) return { ...DEFAULT_COSTING_RATES, configured: false };
-  const parsed = costingRatesSchema.safeParse(JSON.parse(row.value));
+  if (!row) return { ...DEFAULT_COSTING_RATES, configured: false, month: wanted, monthConfigured: false };
+  return { ...readRates(row.value), configured: true, month: wanted, monthConfigured: false };
+}
+
+/* The months that have their own rates, newest first. */
+export async function listRateMonths() {
+  const list = await rows<{ key: string }>(db.runtime(), db.raw.sql`
+    select key from erp_app_settings where key like ${`${KEY}.%`} order by key desc
+  `.returnsRow({ key: "pg/text@1" }).build());
+  return list.map((row) => row.key.slice(KEY.length + 1)).filter((month) => MONTH.test(month));
+}
+
+/* Removes a month's own rates; that month goes back to the general rates. */
+export async function deleteMonthRates(month: string, actorId: string) {
+  const wanted = monthSchema.parse(month);
+  await rows(db.runtime(), db.raw.sql`delete from erp_app_settings where key = ${keyFor(wanted)} returning key`.returnsRow({ key: "pg/text@1" }).build());
+  await recordAuditEvent({ actorId, action: "COSTING_RATES_UPDATED", entityType: "AppSetting", entityId: null, metadata: { key: keyFor(wanted), removed: true } });
+  return getCostingRates(wanted);
+}
+
+/* One rates lookup per month for a run of costings. */
+function ratesByMonth() {
+  const cache = new Map<string, Promise<LoadedRates>>();
+  return (date: unknown) => {
+    const month = monthOf(date) ?? "";
+    if (!cache.has(month)) cache.set(month, getCostingRates(month || null));
+    return cache.get(month)!;
+  };
+}
+
+function readRates(value: string): CostingRates {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(value);
+  } catch {
+    raw = null;
+  }
+  const parsed = costingRatesSchema.safeParse(raw);
   if (!parsed.success) throw new AppError("The saved costing rates are invalid; save them again.", { code: "SETTING_INVALID", status: 500 });
   const gauges = parsed.data.gauges.map((gauge) => ({
     ...gauge,
@@ -80,27 +136,29 @@ export async function getCostingRates(): Promise<CostingRates & { configured: bo
     aluminiumTeethPricePerKg: parsed.data.aluminiumTeethPricePerKg ?? DEFAULT_COSTING_RATES.aluminiumTeethPricePerKg,
     aluminiumPlainTeethPricePerKg: parsed.data.aluminiumPlainTeethPricePerKg ?? DEFAULT_COSTING_RATES.aluminiumPlainTeethPricePerKg,
     gauges,
-    configured: true,
   };
 }
 
-export async function setCostingRates(value: unknown, actorId: string) {
+/* Saves the general rates, or with a month (YYYY-MM) that month's own rates. */
+export async function setCostingRates(value: unknown, actorId: string, month?: string | null) {
+  const wanted = month ? monthSchema.parse(month) : null;
   const parsed = costingRatesSchema.safeParse(value);
   if (!parsed.success) throw new AppError("Costing rates validation failed.", { code: "VALIDATION_FAILED", status: 400, details: parsed.error.issues });
   const json = JSON.stringify(parsed.data);
+  const key = keyFor(wanted);
   await db.runtime().query(db.raw.sql`
-    insert into erp_app_settings (key, value, "updatedBy", "updatedAt") values (${KEY}, ${json}, ${actorId}::uuid, now())
+    insert into erp_app_settings (key, value, "updatedBy", "updatedAt") values (${key}, ${json}, ${actorId}::uuid, now())
     on conflict (key) do update set value = excluded.value, "updatedBy" = excluded."updatedBy", "updatedAt" = now()
     returning key
   `.returnsRow({ key: "pg/text@1" }).build() as never);
-  await recordAuditEvent({ actorId, action: "COSTING_RATES_UPDATED", entityType: "AppSetting", entityId: null, metadata: { key: KEY } });
-  return getCostingRates();
+  await recordAuditEvent({ actorId, action: "COSTING_RATES_UPDATED", entityType: "AppSetting", entityId: null, metadata: { key } });
+  return getCostingRates(wanted);
 }
 
 /* The consumption and cost of one order, with its revenue (before sales tax) and profit. */
 export async function getOrderCosting(salesOrderId: string) {
   const order = await getSalesOrder(salesOrderId);
-  const rates = await getCostingRates();
+  const rates = await getCostingRates(monthOf(order.orderDate));
   const revenue = Number(order.subtotal) - Number(order.discountTotal);
   const lines = order.lines.map((line, index) => ({
     lineNo: line.lineNo ?? index + 1,
@@ -147,7 +205,7 @@ export async function getQuickCosting(input: unknown) {
   const parsed = quickCostingSchema.safeParse(input);
   if (!parsed.success) throw new AppError("Quick costing validation failed.", { code: "VALIDATION_FAILED", status: 400, details: parsed.error.issues });
   const { customerName, reference, date, lines } = parsed.data;
-  const rates = await getCostingRates();
+  const rates = await getCostingRates(monthOf(date));
   const revenue = lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
   const costLines = lines.map((line, index) => ({
     lineNo: index + 1,
@@ -377,11 +435,13 @@ export function invoiceCosting(invoice: z.infer<typeof invoiceCostingSchema>["in
 export async function importInvoiceCostings(input: unknown, actorId: string) {
   const parsed = invoiceCostingSchema.safeParse(input);
   if (!parsed.success) throw new AppError("Invoice costing validation failed.", { code: "VALIDATION_FAILED", status: 400, details: parsed.error.issues });
-  const rates = await getCostingRates();
+  const ratesFor = ratesByMonth();
+  const monthRates = new Map<string, LoadedRates>();
+  for (const invoice of parsed.data.invoices) monthRates.set(invoice.date, await ratesFor(invoice.date));
   return db.transaction(async (tx) => {
     const saved: Array<{ recordNumber: string; reference: string }> = [];
     for (const invoice of parsed.data.invoices) {
-      const costing = invoiceCosting(invoice, rates);
+      const costing = invoiceCosting(invoice, monthRates.get(invoice.date)!);
       const row = await insertRecord(tx, {
         source: "INVOICE", date: invoice.date, customerName: invoice.customerName, reference: invoice.number,
         result: costing.data, totals: costing.totals, notCostedRevenue: costing.notCostedRevenue,
@@ -394,60 +454,98 @@ export async function importInvoiceCostings(input: unknown, actorId: string) {
 }
 
 /*
- * Recalculates saved invoice costings with the current costing rates
- * (D-061), from the invoice lines each costing keeps; numbers, dates and
- * customers stay. A batch at a time, so a slow database never times out.
+ * Recalculates saved invoice costings with the costing rates (D-061), from
+ * the invoice lines each costing keeps; numbers, dates and customers stay.
+ * Each costing uses the rates of its own month (D-080). A date range
+ * (from/to) limits the run. A batch at a time, so a slow database never
+ * times out; a costing that cannot be read is reported and skipped, never
+ * stopping the rest (D-080).
  */
-export async function recalculateInvoiceCostings(input: { offset?: number; limit?: number }, actorId: string) {
-  const offset = Math.max(0, Math.floor(Number(input.offset ?? 0)));
-  const limit = Math.min(50, Math.max(1, Math.floor(Number(input.limit ?? 20))));
-  const rates = await getCostingRates();
+export const recalculateSchema = z.object({
+  offset: z.coerce.number().int().min(0).default(0),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  from: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/).default(""),
+  to: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/).default(""),
+});
+
+type InvoiceInput = z.infer<typeof invoiceCostingSchema>["invoices"][number];
+const text = (value: unknown, max: number) => (value === null || value === undefined ? "" : String(value)).trim().slice(0, max);
+const isUsdNote = (note: string) => note.startsWith("Prices are in US dollars");
+const generatedNote = (note: string) => isUsdNote(note) || note.startsWith("Not costed lines are worth");
+
+/* A saved costing back into invoice lines, forgiving of old or hand-made data (text numbers, long notes). */
+export function savedInvoice(record: { recordNumber: string; reference: string; documentDate: string; customerName: string }, saved: Record<string, any>): InvoiceInput {
+  const notes: string[] = Array.isArray(saved?.notes) ? saved.notes.map((note: unknown) => String(note ?? "")) : [];
+  const lines = Array.isArray(saved?.order?.lines) ? saved.order.lines : [];
+  return {
+    number: text(record.reference || record.recordNumber, 80),
+    date: String(record.documentDate ?? "").slice(0, 10),
+    customerName: text(record.customerName, 160),
+    kind: text(saved?.kind, 60),
+    usd: notes.some(isUsdNote),
+    notes: notes.filter((note) => !generatedNote(note)),
+    lines: lines.map((line: Record<string, unknown>) => {
+      const amount = line?.amount === null || line?.amount === undefined || line?.amount === "" ? null : Number(String(line.amount).replace(/,/g, ""));
+      return {
+        productName: text(line?.productName, 200) || "(no item name)",
+        size: text(line?.size, 40),
+        finish: text(line?.finish, 80),
+        tapeColor: text(line?.tapeColor, 60),
+        unit: text(line?.unit, 20) || "Pcs",
+        quantity: Number(String(line?.quantity ?? 0).replace(/,/g, "")) || 0,
+        amount: amount !== null && Number.isFinite(amount) && amount >= 0 ? amount : null,
+      };
+    }),
+  };
+}
+
+export async function recalculateInvoiceCostings(input: unknown, actorId: string) {
+  const parsed = recalculateSchema.safeParse(input ?? {});
+  if (!parsed.success) throw new AppError("Recalculate validation failed.", { code: "VALIDATION_FAILED", status: 400, details: parsed.error.issues });
+  const { offset, limit, from, to } = parsed.data;
+  const ratesFor = ratesByMonth();
   const [{ total }] = await rows<{ total: string }>(db.runtime(), db.raw.sql`
-    select count(*)::text as total from erp_costing_records where source = 'INVOICE'
+    select count(*)::text as total from erp_costing_records
+    where source = 'INVOICE' and (${from} = '' or "documentDate" >= ${from}) and (${to} = '' or "documentDate" <= ${to})
   `.returnsRow({ total: "pg/text@1" }).build());
   const batch = await rows<{ id: string; recordNumber: string; reference: string; documentDate: string; customerName: string; data: string }>(db.runtime(), db.raw.sql`
     select id::text as id, "recordNumber", coalesce(reference, '') as reference, "documentDate", coalesce("customerName", '') as "customerName", data
-    from erp_costing_records where source = 'INVOICE' order by "recordNumber" limit ${limit} offset ${offset}
+    from erp_costing_records
+    where source = 'INVOICE' and (${from} = '' or "documentDate" >= ${from}) and (${to} = '' or "documentDate" <= ${to})
+    order by "recordNumber" limit ${limit} offset ${offset}
   `.returnsRow({ id: "pg/text@1", recordNumber: "pg/text@1", reference: "pg/text@1", documentDate: "pg/text@1", customerName: "pg/text@1", data: "pg/text@1" }).build());
-  const generated = (note: string) => note.startsWith("Prices are in US dollars") || note.startsWith("Not costed lines are worth");
   // Cost every record first, then write the batch in one statement: one round trip to the live database.
-  const updates = batch.map((record) => {
-    const saved = JSON.parse(record.data);
-    const notes: string[] = saved.notes ?? [];
-    const invoice = invoiceCostingSchema.shape.invoices.element.parse({
-      number: record.reference || record.recordNumber,
-      date: record.documentDate,
-      customerName: record.customerName,
-      usd: notes.some((note) => note.startsWith("Prices are in US dollars")),
-      notes: notes.filter((note) => !generated(note)),
-      lines: (saved.order?.lines ?? []).map((line: Record<string, unknown>) => ({
-        productName: line.productName, size: line.size ?? "", finish: line.finish ?? "", tapeColor: line.tapeColor ?? "",
-        unit: line.unit ?? "Pcs", quantity: line.quantity, amount: line.amount ?? null,
-      })),
-    });
-    const costing = invoiceCosting(invoice, rates);
-    return {
-      id: record.id,
-      pieces: String(costing.totals.pieces),
-      revenue: money(costing.totals.revenue),
-      materialCost: money(costing.totals.materialCost),
-      profit: money(costing.totals.profit),
-      notCostedRevenue: money(costing.notCostedRevenue),
-      data: JSON.stringify({ ...costing.data, recordNumber: record.recordNumber, order: { ...costing.data.order, customerName: record.customerName || "—" } }),
-    };
-  });
+  const updates: Array<Record<string, string>> = [];
+  const failed: Array<{ recordNumber: string; reference: string; reason: string }> = [];
+  for (const record of batch) {
+    try {
+      const saved = JSON.parse(record.data);
+      const invoice = savedInvoice(record, saved);
+      const costing = invoiceCosting(invoice, await ratesFor(record.documentDate));
+      updates.push({
+        id: record.id,
+        pieces: String(costing.totals.pieces),
+        revenue: money(costing.totals.revenue),
+        materialCost: money(costing.totals.materialCost),
+        profit: money(costing.totals.profit),
+        notCostedRevenue: money(costing.notCostedRevenue),
+        data: JSON.stringify({ ...saved, ...costing.data, recordNumber: record.recordNumber, order: { ...costing.data.order, customerName: record.customerName || "—" } }),
+      });
+    } catch (cause) {
+      failed.push({ recordNumber: record.recordNumber, reference: record.reference, reason: cause instanceof Error ? cause.message.slice(0, 200) : "could not be read" });
+    }
+  }
   if (updates.length) {
     await db.transaction(async (tx) => {
-      const written = await rows<{ id: string }>(tx, db.raw.sql`
+      await rows<{ id: string }>(tx, db.raw.sql`
         update erp_costing_records r set pieces = u.pieces::numeric, revenue = u.revenue::numeric, "materialCost" = u."materialCost"::numeric,
           profit = u.profit::numeric, "notCostedRevenue" = u."notCostedRevenue"::numeric, data = u.data
         from json_to_recordset(${JSON.stringify(updates)}::json) as u(id uuid, pieces text, revenue text, "materialCost" text, profit text, "notCostedRevenue" text, data text)
         where r.id = u.id returning r.id::text as id
       `.returnsRow({ id: "pg/text@1" }).build());
-      if (written.length !== updates.length) throw new AppError("Some costings could not be updated; press Recalculate again.", { code: "RECALCULATE_INCOMPLETE", status: 409 });
-      await recordAuditEvent({ actorId, action: "INVOICE_COSTINGS_RECALCULATED", entityType: "CostingRecord", entityId: null, metadata: { offset, count: updates.length } }, tx);
+      await recordAuditEvent({ actorId, action: "INVOICE_COSTINGS_RECALCULATED", entityType: "CostingRecord", entityId: null, metadata: { offset, count: updates.length, failed: failed.length, from, to } }, tx);
     });
   }
   const next = offset + batch.length;
-  return { recalculated: batch.length, next, total: Number(total), done: next >= Number(total) || batch.length === 0 };
+  return { recalculated: updates.length, failed, next, total: Number(total), done: next >= Number(total) || batch.length === 0 };
 }

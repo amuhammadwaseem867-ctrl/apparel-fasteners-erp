@@ -1832,3 +1832,23 @@ navigation.
   for stock (counts need inventory:adjust), sales:* for orders.
 - Live: run `npm run go-live` on the PC to add the tables; until then the
   moulding pages show an error and the zipper ERP works as before.
+
+## D-080 Costing rates by month; recalculation never stops on one costing (2026-12-17)
+
+- Owner: recalculating in Costing history was breaking; and rates should
+  be settable for a month.
+- Cause: recalculation re-checked every saved costing with the strict
+  import rules, so one costing with data outside them (a note over 300
+  characters, a quantity saved as text, an empty line — e.g. the D-078
+  costings) failed the whole run with "An unexpected error occurred".
+  Saved costings are now read forgivingly (text numbers, long notes and
+  empty lines accepted); a costing that still cannot be read is listed as
+  skipped and the rest carry on.
+- Costing rates: "Rates for" General (all months) or One month (YYYY-MM),
+  kept as "costing.rates.YYYY-MM". A costing dated in a month with its
+  own rates uses them (quick costing, invoice costing, order costing,
+  recalculation); other months use the general rates. A month's own rates
+  can be removed again.
+- Costing history: a Month filter (sets From/To to that month).
+  Recalculate works on the From/To range shown (all dates when empty),
+  each costing with its own month's rates.

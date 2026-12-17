@@ -4,6 +4,8 @@
  * Costing rates (D-055): the numbers the order costing report uses, per
  * zipper gauge and overall. Prefilled from the master costing sheet until
  * saved. Open to sales:update while costing is being tried out.
+ * A month can have its own rates (D-080): costings dated in that month use
+ * them; every other month uses the general rates.
  */
 
 import Link from "next/link";
@@ -48,9 +50,12 @@ const GAUGE_FIELDS = [
   ["pullerPerPc", "Puller / slider per pc"],
 ];
 
+const monthLabel = (month) => (month ? new Date(`${month}-01T00:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : "");
+const thisMonth = () => new Date().toISOString().slice(0, 7);
+
 const blankGauge = (gauge = "") => ({ gauge, ...Object.fromEntries(GAUGE_FIELDS.map(([key]) => [key, 0])) });
 
-function RatesForm({ initial, editable, onSaved }) {
+function RatesForm({ initial, editable, month, onSaved }) {
   const [rates, setRates] = useState(() => ({ ...initial, platedText: initial.platedFinishes.join(", ") }));
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -70,8 +75,10 @@ function RatesForm({ initial, editable, onSaved }) {
         platedFinishes: rates.platedText.split(",").map((word) => word.trim()).filter(Boolean),
         gauges: rates.gauges.map((gauge) => ({ gauge: String(gauge.gauge), ...Object.fromEntries(GAUGE_FIELDS.map(([key]) => [key, Number(gauge[key])])) })),
       };
-      await apiRequest("/api/costing/rates", { method: "PUT", body: JSON.stringify(body) });
-      setMessage("Saved. Every order's costing report now uses these rates.");
+      await apiRequest(`/api/costing/rates${month ? `?month=${month}` : ""}`, { method: "PUT", body: JSON.stringify(body) });
+      setMessage(month
+        ? `Saved for ${monthLabel(month)}. Costings dated in ${monthLabel(month)} now use these rates; to update saved ones, open Costing history, pick ${monthLabel(month)} and press Recalculate.`
+        : "Saved. Every month without its own rates now uses these rates.");
       onSaved();
     } catch (cause) {
       setMessage(cause.message);
@@ -119,26 +126,81 @@ function RatesForm({ initial, editable, onSaved }) {
         </div>
       </section>
       {message && <p className="inv-state" role="status">{message}</p>}
-      {editable && <div className="inv-dialog__actions"><Button type="submit" variant="primary" loading={saving}>Save costing rates</Button></div>}
+      {editable && <div className="inv-dialog__actions"><Button type="submit" variant="primary" loading={saving}>{month ? `Save rates for ${monthLabel(month)}` : "Save general rates"}</Button></div>}
     </form>
   );
 }
 
 export default function CostingRatesPage() {
   const { can } = useCurrentUser();
-  const rates = useApiData("/api/costing/rates");
+  const [month, setMonth] = useState("");
+  const [message, setMessage] = useState("");
+  const rates = useApiData(`/api/costing/rates${month ? `?month=${month}` : ""}`);
+  // Rates of another month still on screen while the chosen month loads are never shown or saved.
+  const data = rates.data && (rates.data.month ?? "") === month ? rates.data : null;
+  const editable = can("sales:update");
+
+  async function removeMonth() {
+    if (!window.confirm(`Remove ${monthLabel(month)}'s own rates? That month goes back to the general rates.`)) return;
+    try {
+      await apiRequest(`/api/costing/rates?month=${month}`, { method: "DELETE" });
+      setMessage(`${monthLabel(month)} now uses the general rates. Recalculate that month in Costing history to update saved costings.`);
+      rates.reload();
+    } catch (cause) {
+      setMessage(cause.message);
+    }
+  }
+
   return (
     <main className="inv-page">
       <header className="inv-header">
         <div>
           <p className="inv-header__eyebrow"><Link href="/sales/orders">2. Orders</Link></p>
           <h1>Costing rates</h1>
-          <p>The prices and factors the order costing report uses. {rates.data && !rates.data.configured ? "Showing the master costing sheet\u2019s rates until you save." : ""}</p>
+          <p>The prices and factors the costing uses. A month can have its own rates; other months use the general rates. {data && !data.configured ? "Showing the master costing sheet\u2019s rates until you save." : ""}</p>
         </div>
+        <div className="inv-header__actions"><Link className="inv-link-button" href="/sales/costing-history">Costing history</Link></div>
       </header>
+
+      <section className="inv-card">
+        <div className="inv-dialog__grid" style={{ padding: 16, alignItems: "end" }}>
+          <div className="inv-field">
+            <label htmlFor="cr-scope">Rates for</label>
+            <select id="cr-scope" value={month ? "month" : ""} onChange={(event) => { setMessage(""); setMonth(event.target.value ? (month || thisMonth()) : ""); }}>
+              <option value="">General (all months)</option>
+              <option value="month">One month</option>
+            </select>
+          </div>
+          {month && (
+            <div className="inv-field">
+              <label htmlFor="cr-month">Month</label>
+              <input id="cr-month" type="month" value={month} onChange={(event) => { setMessage(""); if (event.target.value) setMonth(event.target.value); }} />
+            </div>
+          )}
+          {data?.months?.length > 0 && (
+            <div className="inv-field" style={{ gridColumn: "1 / -1" }}>
+              <label>Months with their own rates</label>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {data.months.map((item) => (
+                  <button key={item} type="button" className={`inv-link-button ${item === month ? "inv-link-button--primary" : ""}`} onClick={() => { setMessage(""); setMonth(item); }}>{monthLabel(item)}</button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+        {month && data && (
+          <p className="inv-state" role="status">
+            {data.monthConfigured
+              ? <>{monthLabel(month)} has its own rates. {editable && <button type="button" className="inv-link-button" onClick={removeMonth}>Remove and use general rates</button>}</>
+              : <>{monthLabel(month)} has no rates of its own yet: the general rates are shown. Save to give {monthLabel(month)} its own rates.</>}
+          </p>
+        )}
+        {message && <p className="inv-state" role="status">{message}</p>}
+      </section>
+
       {rates.error ? <p className="inv-state inv-state--error" role="alert">{rates.error}</p>
-        : !rates.data ? <p className="inv-state" role="status">Loading rates…</p>
-          : <RatesForm key={JSON.stringify(rates.data)} initial={rates.data} editable={can("sales:update")} onSaved={rates.reload} />}
+        : !data ? <p className="inv-state" role="status">Loading rates…</p>
+          : <RatesForm key={`${month}|${JSON.stringify(data)}`} initial={data} editable={editable} month={month} onSaved={rates.reload} />}
     </main>
   );
 }
