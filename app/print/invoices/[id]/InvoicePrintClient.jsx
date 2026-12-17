@@ -16,6 +16,7 @@ import { Af7Fields, Af7Page, Af7Section, Af7Stamp } from "@/components/print/Af7
 import useApiData from "@/lib/inventory/useApiData";
 import { formatAmount } from "@/lib/formatters/formatters";
 import { addDecimalStrings, subtractDecimalStrings } from "@/server/core/utils/decimal";
+import { invoiceBank } from "@/config/company";
 import useCompany from "@/lib/useCompany";
 
 const day = (value) => (value ? new Date(`${value}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "");
@@ -29,6 +30,7 @@ function StatusNotice({ invoice }) {
 function NonTaxInvoice({ invoice, company, paymentTerms }) {
   const totalQuantity = invoice.lines.reduce((sum, line) => addDecimalStrings(sum, line.quantity), "0");
   const total = subtractDecimalStrings(invoice.subtotal, invoice.discountTotal);
+  const bank = invoiceBank(company, "NON_TAX");
   return (
     <Af7Page
       company={company}
@@ -84,13 +86,13 @@ function NonTaxInvoice({ invoice, company, paymentTerms }) {
       <div className="af7__two">
         <Af7Section title="Bank detail">
           <Af7Fields rows={[
-            ["Bank name", company.bankName],
-            ["Account title", company.accountName],
-            ["Account no.", company.accountNumber],
-            ["IBAN", company.iban],
-            ...(company.bankCode ? [["Bank code", company.bankCode]] : []),
-            ...(company.branchCode ? [["Branch code", company.branchCode]] : []),
-            ["Branch / address", company.bankBranch],
+            ["Bank name", bank.bankName],
+            ["Account title", bank.accountName],
+            ["Account no.", bank.accountNumber],
+            ["IBAN", bank.iban],
+            ...(bank.bankCode ? [["Bank code", bank.bankCode]] : []),
+            ...(bank.branchCode ? [["Branch code", bank.branchCode]] : []),
+            ["Branch / address", bank.bankBranch],
             ["NTN #", company.taxRegistration],
           ]} />
         </Af7Section>
@@ -133,6 +135,7 @@ export default function InvoicePrintClient({ id }) {
   const beforeGst = subtractDecimalStrings(invoice.subtotal, invoice.discountTotal);
   const rates = [...new Set(invoice.lines.map((line) => line.taxPercent))];
   const gstLabel = rates.length === 1 ? `GST ${rates[0]}%` : "GST";
+  const bank = invoiceBank(company, invoice.invoiceType);
   const paymentTerms = company.paymentTerms || (invoice.paymentTermsDays ? `${invoice.paymentTermsDays} days from invoice date` : "");
 
   const toolbar = (
@@ -227,8 +230,8 @@ export default function InvoicePrintClient({ id }) {
         <div className="af7__spacer" />
         <Af7Section title="Bank / payment details">
           <div className="af7__bank">
-            <Af7Fields rows={[["Bank name", company.bankName], ["Account name", company.accountName], ["Account no.", company.accountNumber], ["IBAN", company.iban],
-              ...(company.bankCode ? [["Bank code", company.bankCode]] : []), ...(company.branchCode ? [["Branch code", company.branchCode]] : []), ["Branch / address", company.bankBranch]]} />
+            <Af7Fields rows={[["Bank name", bank.bankName], ["Account name", bank.accountName], ["Account no.", bank.accountNumber], ["IBAN", bank.iban],
+              ...(bank.bankCode ? [["Bank code", bank.bankCode]] : []), ...(bank.branchCode ? [["Branch code", bank.branchCode]] : []), ["Branch / address", bank.bankBranch]]} />
             <Af7Stamp />
             <div className="af7__signature">
               <strong>CUSTOMER ACKNOWLEDGEMENT</strong>

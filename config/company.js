@@ -21,6 +21,14 @@ export const COMPANY = {
   bankBranch: "",
   bankCode: "",
   branchCode: "",
+  // D-081: the bank account printed on non sales tax invoices; empty = the one above.
+  ntBankName: "",
+  ntAccountName: "",
+  ntAccountNumber: "",
+  ntIban: "",
+  ntBankCode: "",
+  ntBranchCode: "",
+  ntBankBranch: "",
   productionTime: "",
   paymentTerms: "",
   shipmentTerms: "",
@@ -29,3 +37,17 @@ export const COMPANY = {
   countryOfOrigin: "Pakistan",
   hsCode: "",
 };
+
+const BANK_KEYS = ["bankName", "accountName", "accountNumber", "iban", "bankCode", "branchCode", "bankBranch"];
+const NON_TAX_KEY = (key) => `nt${key[0].toUpperCase()}${key.slice(1)}`;
+
+/*
+ * The bank account for an invoice (D-081): a sales tax invoice prints the
+ * sales tax account; a non sales tax invoice prints its own account when
+ * one is filled in under Settings, otherwise the sales tax account.
+ */
+export function invoiceBank(company, invoiceType) {
+  const own = Object.fromEntries(BANK_KEYS.map((key) => [key, company?.[NON_TAX_KEY(key)] ?? ""]));
+  const useNonTax = invoiceType === "NON_TAX" && Object.values(own).some((value) => String(value).trim());
+  return useNonTax ? own : Object.fromEntries(BANK_KEYS.map((key) => [key, company?.[key] ?? ""]));
+}

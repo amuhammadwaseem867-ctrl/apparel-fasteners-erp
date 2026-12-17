@@ -14,6 +14,7 @@ import { Af7Fields, Af7Page, Af7Section, Af7Stamp } from "@/components/print/Af7
 import MouldingLines from "@/components/print/MouldingLines";
 import { formatAmount } from "@/lib/formatters/formatters";
 import useApiData from "@/lib/inventory/useApiData";
+import { invoiceBank } from "@/config/company";
 import useCompany from "@/lib/useCompany";
 
 const day = (value) => (value ? new Date(`${value}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "");
@@ -29,6 +30,7 @@ export default function MouldingInvoiceClient({ id }) {
   if (error) return <main className="print-doc print-doc--message"><p role="alert">{error}</p><Link href="/moulding/orders">Back to moulding orders</Link></main>;
   if (!order) return <main className="print-doc print-doc--message"><p role="status">Loading invoice…</p></main>;
   const salesTax = order.invoiceType === "SALES_TAX";
+  const bank = invoiceBank(company, salesTax ? "SALES_TAX" : "NON_TAX");
   const paymentTerms = order.paymentTermsDays ? `${order.paymentTermsDays} days from invoice date` : company.paymentTerms;
 
   return (
@@ -94,8 +96,8 @@ export default function MouldingInvoiceClient({ id }) {
         <div className="af7__spacer" />
         <Af7Section title="Bank / payment details">
           <div className="af7__bank">
-            <Af7Fields rows={[["Bank name", company.bankName], ["Account name", company.accountName], ["Account no.", company.accountNumber], ["IBAN", company.iban],
-              ...(company.bankCode ? [["Bank code", company.bankCode]] : []), ...(company.branchCode ? [["Branch code", company.branchCode]] : []), ["Branch / address", company.bankBranch]]} />
+            <Af7Fields rows={[["Bank name", bank.bankName], ["Account name", bank.accountName], ["Account no.", bank.accountNumber], ["IBAN", bank.iban],
+              ...(bank.bankCode ? [["Bank code", bank.bankCode]] : []), ...(bank.branchCode ? [["Branch code", bank.branchCode]] : []), ["Branch / address", bank.bankBranch]]} />
             <Af7Stamp />
             <div className="af7__signature">
               <strong>CUSTOMER ACKNOWLEDGEMENT</strong>

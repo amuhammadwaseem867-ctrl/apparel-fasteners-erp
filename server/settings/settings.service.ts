@@ -90,6 +90,14 @@ export const SETTINGS = {
       // D-075: bank code and branch code, printed with the bank details when filled in.
       bankCode: text(30),
       branchCode: text(30),
+      // D-081: bank account printed on non sales tax invoices (empty: the sales tax account).
+      ntBankName: text(120),
+      ntAccountName: text(160),
+      ntAccountNumber: text(60),
+      ntIban: text(60),
+      ntBankCode: text(30),
+      ntBranchCode: text(30),
+      ntBankBranch: text(200),
       productionTime: text(120),
       paymentTerms: text(160),
       shipmentTerms: text(120),

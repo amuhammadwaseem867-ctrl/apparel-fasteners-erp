@@ -1852,3 +1852,15 @@ navigation.
 - Costing history: a Month filter (sets From/To to that month).
   Recalculate works on the From/To range shown (all dates when empty),
   each costing with its own month's rates.
+
+## D-081 Separate bank account for non sales tax invoices (2026-12-17)
+
+- Owner: the sales tax invoices and the non sales tax invoices are paid
+  into different accounts.
+- Settings → Company profile has a second group, "Bank / payment details
+  (non sales tax invoice)" (bank name, account name, account no., IBAN,
+  bank code, branch code, branch / address).
+- Non sales tax invoices (printed invoice, moulding invoice, invoice
+  Excel) print that account; sales tax invoices keep the first one.
+  While the non sales tax group is empty, non sales tax invoices print
+  the sales tax account as before. The two are never mixed field by field.
