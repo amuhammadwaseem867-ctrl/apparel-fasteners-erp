@@ -145,7 +145,7 @@ export default function CostingHistoryPage() {
           <div className="inv-field"><label htmlFor="ch-from">From</label><input id="ch-from" type="date" value={filters.from} onChange={set("from")} /></div>
           <div className="inv-field"><label htmlFor="ch-to">To</label><input id="ch-to" type="date" value={filters.to} onChange={set("to")} /></div>
         </div>
-        {message && <p className="inv-state" role="status">{message}</p>}
+        {message && <p className={`inv-state ${recalculating ? "" : "inv-state--note"}`} role="status">{message}</p>}
         {list.error ? <p className="inv-state inv-state--error" role="alert">{list.error}</p>
           : !data ? <p className="inv-state" role="status">Loading costings…</p>
             : data.records.length === 0 ? <p className="inv-state">No costings yet. Save one from Quick costing.</p>

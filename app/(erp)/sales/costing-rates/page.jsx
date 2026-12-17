@@ -125,7 +125,7 @@ function RatesForm({ initial, editable, month, onSaved }) {
           </table>
         </div>
       </section>
-      {message && <p className="inv-state" role="status">{message}</p>}
+      {message && <p className="inv-state inv-state--note" role="status">{message}</p>}
       {editable && <div className="inv-dialog__actions"><Button type="submit" variant="primary" loading={saving}>{month ? `Save rates for ${monthLabel(month)}` : "Save general rates"}</Button></div>}
     </form>
   );
@@ -189,13 +189,13 @@ export default function CostingRatesPage() {
           )}
         </div>
         {month && data && (
-          <p className="inv-state" role="status">
+          <p className="inv-state inv-state--note" role="status">
             {data.monthConfigured
               ? <>{monthLabel(month)} has its own rates. {editable && <button type="button" className="inv-link-button" onClick={removeMonth}>Remove and use general rates</button>}</>
               : <>{monthLabel(month)} has no rates of its own yet: the general rates are shown. Save to give {monthLabel(month)} its own rates.</>}
           </p>
         )}
-        {message && <p className="inv-state" role="status">{message}</p>}
+        {message && <p className="inv-state inv-state--note" role="status">{message}</p>}
       </section>
 
       {rates.error ? <p className="inv-state inv-state--error" role="alert">{rates.error}</p>
