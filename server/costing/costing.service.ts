@@ -281,7 +281,8 @@ export async function saveQuickCosting(input: unknown, actorId: string) {
 }
 
 export const costingRecordQuerySchema = z.object({
-  search: z.string().trim().max(120).default(""),
+  // A pasted long text is cut to 120 characters rather than refused (D-080).
+  search: z.string().default("").transform((value) => value.trim().slice(0, 120)),
   source: z.enum(["", "QUICK", "INVOICE"]).default(""),
   from: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/).default(""),
   to: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/).default(""),
@@ -289,7 +290,9 @@ export const costingRecordQuerySchema = z.object({
 });
 
 export async function listCostingRecords(query: unknown) {
-  const filters = costingRecordQuerySchema.parse(query ?? {});
+  const parsed = costingRecordQuerySchema.safeParse(query ?? {});
+  if (!parsed.success) throw new AppError("Invalid filters.", { code: "VALIDATION_FAILED", status: 400, details: parsed.error.issues });
+  const filters = parsed.data;
   const pageSize = 50;
   const like = `%${filters.search.toLowerCase()}%`;
   const list = await rows<Record<string, string>>(db.runtime(), db.raw.sql`

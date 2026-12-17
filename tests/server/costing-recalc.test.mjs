@@ -37,3 +37,9 @@ test("month of a costing date", () => {
   assert.equal(monthOf("2026-11-18"), "2026-11");
   assert.equal(monthOf("bad"), null);
 });
+
+test("a long pasted search is cut to 120 characters, not refused", async () => {
+  const { costingRecordQuerySchema } = await import("../../server/costing/costing.service.ts");
+  const parsed = costingRecordQuerySchema.parse({ search: `  ${"AF-26-1183 ".repeat(40)}` });
+  assert.equal(parsed.search.length, 120);
+});

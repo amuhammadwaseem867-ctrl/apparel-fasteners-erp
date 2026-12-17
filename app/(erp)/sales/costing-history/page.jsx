@@ -7,7 +7,7 @@
  */
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { apiRequest } from "@/lib/api/client";
 import useCurrentUser from "@/lib/auth/useCurrentUser";
@@ -35,6 +35,13 @@ const margin = (row) => (Number(row.revenue) > 0 ? `${n((Number(row.profit) / Nu
 export default function CostingHistoryPage() {
   const { can } = useCurrentUser();
   const [filters, setFilters] = useState({ search: "", source: "", from: "", to: "", page: 1 });
+  // The search is sent once typing pauses, not on every letter (D-080).
+  const [searchText, setSearchText] = useState("");
+  useEffect(() => {
+    const value = searchText.trim().slice(0, 120);
+    const timer = setTimeout(() => setFilters((current) => (current.search === value ? current : { ...current, search: value, page: 1 })), 400);
+    return () => clearTimeout(timer);
+  }, [searchText]);
   const [message, setMessage] = useState("");
   const [recalculating, setRecalculating] = useState(false);
   const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== "" && value !== null).map(([key, value]) => [key, String(value)]));
@@ -137,7 +144,7 @@ export default function CostingHistoryPage() {
 
       <section className="inv-card">
         <div className="inv-dialog__grid" style={{ padding: 16 }}>
-          <div className="inv-field"><label htmlFor="ch-search">Search</label><input id="ch-search" placeholder="Customer, invoice or costing no." value={filters.search} onChange={set("search")} /></div>
+          <div className="inv-field"><label htmlFor="ch-search">Search</label><input id="ch-search" placeholder="Customer, invoice or costing no." maxLength={120} value={searchText} onChange={(event) => setSearchText(event.target.value)} /></div>
           <div className="inv-field"><label htmlFor="ch-source">Type</label>
             <select id="ch-source" value={filters.source} onChange={set("source")}><option value="">All</option><option value="INVOICE">From invoices</option><option value="QUICK">Quick costing</option></select>
           </div>
