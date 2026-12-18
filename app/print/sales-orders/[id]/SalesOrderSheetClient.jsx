@@ -3,8 +3,8 @@
 /*
  * AF7 Order Sheet: the copy that goes to production, laid out like the
  * company's order sheet (Description, Tape Color, Finish, Size, Unit,
- * Quantity), headed only by the invoice no. and the date. It never shows
- * prices, the customer or the customer's PO.
+ * Quantity), headed by the invoice no., the customer's PO no. (D-084) and
+ * the dates. It never shows prices or the customer.
  * Below the order, the stock-out receipt (D-082): the material the store
  * issues for this order, from the order's costing, with a box per row to
  * tick as each item is handed out.
@@ -47,8 +47,8 @@ export default function SalesOrderSheetClient({ id }) {
       <Af7Page
         company={company}
         title="ORDER SHEET"
-        // Like AF7's own order sheet: the invoice no. (the order number), the date and the delivery date; no customer, PO or prices.
-        subtitle={<Af7Fields rows={[["Invoice no.", order.orderNumber], ["Dated", day(order.orderDate)], ["Delivery date", order.deliveryDate ? day(order.deliveryDate) : ""]]} />}
+        // Like AF7's own order sheet: the invoice no. (the order number), the PO no. (D-084), the date and the delivery date; no customer or prices.
+        subtitle={<Af7Fields rows={[["Invoice no.", order.orderNumber], ["PO no.", order.customerPo || "—"], ["Dated", day(order.orderDate)], ["Delivery date", order.deliveryDate ? day(order.deliveryDate) : ""]]} />}
       >
         {order.status === "DRAFT" && <p className="af7__notice">NOT CONFIRMED: this order is still a draft.</p>}
         {order.status === "CANCELLED" && <p className="af7__notice">CANCELLED: do not produce.</p>}

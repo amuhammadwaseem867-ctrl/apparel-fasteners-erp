@@ -1889,3 +1889,10 @@ navigation.
   with the old date.
 - An invoice costing moved into another month is costed again with that
   month's rates (D-080). A quick costing keeps its numbers.
+
+## D-084 Customer PO no. on the order sheet (2026-12-18)
+
+- Owner: show the PO number on the order sheet.
+- The printed order sheet's header now reads Invoice no., PO no. (the
+  order's customer PO; "—" when none), Dated, Delivery date. It still
+  shows no customer name and no prices.
