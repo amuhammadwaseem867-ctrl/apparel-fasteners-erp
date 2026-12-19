@@ -47,6 +47,7 @@ export default function SalesOrderSheetClient({ id }) {
       <Af7Page
         company={company}
         title="ORDER SHEET"
+        onePage
         // Like AF7's own order sheet: the invoice no. (the order number), the PO no. (D-084), the date and the delivery date; no customer or prices.
         subtitle={<Af7Fields rows={[["Invoice no.", order.orderNumber], ["PO no.", order.customerPo || "—"], ["Dated", day(order.orderDate)], ["Delivery date", order.deliveryDate ? day(order.deliveryDate) : ""]]} />}
       >

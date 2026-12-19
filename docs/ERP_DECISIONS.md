@@ -1896,3 +1896,17 @@ navigation.
 - The printed order sheet's header now reads Invoice no., PO no. (the
   order's customer PO; "—" when none), Dated, Delivery date. It still
   shows no customer name and no prices.
+
+## D-085 Order sheet always prints on one page (2026-12-19)
+
+- Owner: the order sheet must print on a single page, never spill onto a
+  second.
+- Af7Page takes `onePage`; the order sheet uses it. In print its rows are
+  a little tighter, and OnePageFit measures the sheet as printed and, when
+  it is taller than an A4 page, scales the whole sheet down (CSS zoom) just
+  enough to fit, with a little spare room that grows as the scale shrinks
+  (Chrome rounds lines and borders up when printing small). Measured again
+  when the costing arrives and right before printing.
+- A sheet that fits keeps its full height (band at the foot); a shrunk one
+  ends after its signatures. Checked by printing 3 to 80 order lines with
+  the full stock-out receipt: always 1 page; very long orders print small.

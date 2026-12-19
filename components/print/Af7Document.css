@@ -497,3 +497,37 @@
   align-items: flex-end;
   min-height: 2.5em;
 }
+
+/* One printed page (D-085): tighter rows, then scaled to fit by OnePageFit. */
+.af7--one-page .af7__section {
+  margin-top: 8px;
+}
+
+.af7--one-page .af7__table th {
+  padding: 4px 4px;
+}
+
+.af7--one-page .af7__table td {
+  padding: 3px 5px;
+}
+
+@media print {
+  .af7.af7--one-page {
+    zoom: var(--af7-fit, 1);
+    break-after: avoid;
+  }
+
+  /* Only a page that needs no shrinking keeps its full height (band at the foot);
+     a shrunk page ends with its content, which keeps it on one sheet. */
+  .af7.af7--one-page:not(.af7--shrunk) {
+    min-height: 262mm;
+  }
+
+  .af7.af7--shrunk {
+    min-height: 0;
+  }
+
+  .af7--one-page .af7__section h2 {
+    break-after: auto;
+  }
+}

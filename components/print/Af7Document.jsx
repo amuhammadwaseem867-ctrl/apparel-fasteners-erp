@@ -6,10 +6,13 @@
  */
 
 import "./Af7Document.css";
+import OnePageFit from "./OnePageFit";
 
-export function Af7Page({ company, title, subtitle, longTitle = false, children }) {
+/* onePage (D-085): printed on one A4 page, scaled down when the content is longer. */
+export function Af7Page({ company, title, subtitle, longTitle = false, onePage = false, children }) {
   return (
-    <article className="print-doc__page af7">
+    <article className={`print-doc__page af7${onePage ? " af7--one-page" : ""}`}>
+      {onePage && <OnePageFit />}
       <header className="af7__head">
         {/* eslint-disable-next-line @next/next/no-img-element -- printed documents need the plain image */}
         <img className="af7__logo" src="/af7-logo.png" alt="AF7" />
