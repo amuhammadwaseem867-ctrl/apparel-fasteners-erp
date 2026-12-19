@@ -44,6 +44,7 @@ export default function MouldingInvoiceClient({ id }) {
         title={salesTax ? "SALES TAX INVOICE" : "NON SALES TAX INVOICE"}
         longTitle={!salesTax}
         showTaxRegistration={false}
+        onePage
         // D-086: the date (and on a sales tax invoice the NTN) are in the invoice details below.
         subtitle={<Af7Fields rows={[["Invoice no.", order.orderNumber]]} />}
       >

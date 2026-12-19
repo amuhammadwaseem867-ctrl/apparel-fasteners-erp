@@ -1923,3 +1923,18 @@ navigation.
   details block, keeps INV # and Dated in its header.
 - Other AF7 documents (gate pass, packing list, order sheet …) keep the
   NTN / STRN line.
+
+### D-085 / D-086 follow-up (2026-12-19)
+
+- Invoices (sales tax, non sales tax, injection moulding) also print on one
+  page (`onePage`): a 2-line sales tax invoice had its bank details pushed
+  to a second page.
+- OnePageFit now lays the page out exactly as print does (the zoom, the
+  printed width divided by the zoom), measures 4% narrower than printed so
+  a line that only just fits on screen wraps in the measure too, and reads
+  the browser's zoom reporting from a probe. Checked by printing order
+  sheets of 3–80 lines and invoices of 2–30 lines: always one page, filled
+  to about 86–93% of it.
+- Invoice details "NTN #" shows the company NTN from Settings when the
+  invoice has none of its own (it never had one, so with the header line
+  gone it printed blank).

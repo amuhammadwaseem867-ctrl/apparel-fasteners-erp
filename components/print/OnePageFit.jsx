@@ -11,6 +11,9 @@ import { useEffect, useRef } from "react";
 
 // A4 with the print margins of print.css (14 mm top, 16 mm bottom, 12 mm sides), less a small safety margin.
 const PRINT_WIDTH_MM = 186;
+// Measured a little narrower than printed: text renders a hair wider in print, so a line that only just
+// fits on screen can wrap on paper; measuring narrower makes every such line wrap in the measure too.
+const MEASURE_WIDTH_MM = PRINT_WIDTH_MM * 0.96;
 const PRINT_HEIGHT_MM = 258;
 
 export default function OnePageFit() {
@@ -28,19 +31,28 @@ export default function OnePageFit() {
       return px;
     })();
 
-    // Height of the page, as printed, when zoomed by `scale`: zooming out also widens the page in its
-    // own units, so lines wrap less and the page gets shorter; that is why the scale is searched for.
-    function heightAt(scale) {
-      const saved = page.getAttribute("style") ?? "";
-      page.style.cssText = `${saved};width:${PRINT_WIDTH_MM / scale}mm;max-width:none;padding:0;min-height:0;zoom:1;box-sizing:content-box`;
-      const height = page.scrollHeight * scale;
-      page.setAttribute("style", saved);
-      return height;
+    // How the browser reports a zoomed box: some report its zoomed size, older ones its unzoomed size.
+    function reportedFactor(scale) {
+      const probe = document.createElement("div");
+      probe.style.cssText = `position:absolute;visibility:hidden;height:100mm;width:1px;zoom:${scale}`;
+      document.body.appendChild(probe);
+      const factor = probe.getBoundingClientRect().height / (100 * mm);
+      probe.remove();
+      return factor;
     }
 
-    // When printed small, Chrome rounds every line and border up to whole device pixels, so a shrunk
-    // page prints a little taller than measured: the smaller the scale, the more room is kept spare.
-    const roomAt = (scale) => PRINT_HEIGHT_MM * mm * (0.82 + 0.18 * scale);
+    // Height of the page, as printed, when zoomed by `scale`: as in print, the zoomed page is exactly the
+    // printed width wide (so its own width is that divided by the zoom), and its height is the zoomed one.
+    function heightAt(scale) {
+      const saved = page.getAttribute("style") ?? "";
+      page.style.cssText = `${saved};width:${MEASURE_WIDTH_MM / scale}mm;max-width:none;padding:0;min-height:0;zoom:${scale};box-sizing:content-box`;
+      const reported = page.getBoundingClientRect().height;
+      page.setAttribute("style", saved);
+      return (reported * scale) / reportedFactor(scale);
+    }
+
+    // A little room is kept spare, more when the page is printed small (lines and borders round up).
+    const roomAt = (scale) => PRINT_HEIGHT_MM * mm * (0.9 + 0.1 * scale);
 
     function fit() {
       let scale = 1;
