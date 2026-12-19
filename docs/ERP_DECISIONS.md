@@ -1954,3 +1954,20 @@ navigation.
 - Plating jobs on the customer's chain stay as the owner set them
   (2026-11-23): plating is not charged until "Plating per meter" is set,
   so they show their full value as profit.
+
+## D-088 New shipment: shortfall instead of loose stock (2026-12-19)
+
+- Owner: take the "Loose stock to ship" concept out of the shipment and put
+  the shortfall there instead.
+- The New shipment window ships confirmed packing lists only: no loose
+  quantities and no "Ship from (loose items)" location (packed lists leave
+  from where they are kept). Unpacked goods are packed first.
+- Each item shows its Shortfall: Remaining less what the chosen packing
+  lists ship now, with what is already noted (open shortfalls). With a
+  reason chosen (Production short, Material short, QC rejected, Customer
+  request, Other) the shortfall beyond what is noted is recorded on the
+  order when the draft is created ("Left after this shipment"); "Don't note"
+  only shows it. A later delivery of the item settles it (D-050/D-051).
+- Noting needs sales:update; if it fails the shipment still stands and the
+  window says which items were not noted. The server still accepts loose
+  lines (old drafts, API); only the window no longer offers them.
