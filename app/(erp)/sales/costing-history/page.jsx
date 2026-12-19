@@ -201,7 +201,7 @@ export default function CostingHistoryPage() {
                           <td data-label="Pieces" className="inv-num">{n(row.pieces, 0)}</td>
                           <td data-label="Value" className="inv-num">{n(row.revenue)}{Number(row.notCostedRevenue) > 0 ? <small title="Lines not costed (tape, sliders…)"> +{n(row.notCostedRevenue)}</small> : null}</td>
                           <td data-label="Material cost" className="inv-num">{n(row.materialCost)}</td>
-                          <td data-label="Profit" className="inv-num">{Number(row.revenue) > 0 ? <span style={Number(row.profit) < 0 ? { color: "#b42318" } : undefined}>{n(row.profit)}</span> : <small title="Order sheet or prices in dollars: no PKR value">no prices</small>}</td>
+                          <td data-label="Profit" className="inv-num">{Number(row.revenue) > 0 ? <span style={Number(row.profit) < 0 ? { color: "#b42318" } : undefined}>{n(row.profit)}</span> : <small title="Order sheet or no prices on the invoice: no value">no prices</small>}</td>
                           <td data-label="Margin" className="inv-num">{margin(row)}</td>
                           <td>
                             <Link className="inv-link-button" href={`/print/costing/records/${row.id}`}>Print</Link>

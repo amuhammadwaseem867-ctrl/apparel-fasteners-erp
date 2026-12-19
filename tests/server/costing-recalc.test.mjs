@@ -50,3 +50,24 @@ test("a costing date must be a real date (D-083)", async () => {
   assert.ok(!costingRecordEditSchema.safeParse({ documentDate: "18-11-2026" }).success);
   assert.ok(!costingRecordEditSchema.safeParse({ documentDate: "2026-13-40" }).success);
 });
+
+test("D-087: sliders sold alone at their own price; every invoice in PKR", async () => {
+  const { invoiceCosting, savedInvoice } = await import("../../server/costing/costing.service.ts");
+  const { DEFAULT_COSTING_RATES } = await import("../../server/costing/costing-rules.ts");
+  const withGauge = (patch) => ({ ...DEFAULT_COSTING_RATES, gauges: DEFAULT_COSTING_RATES.gauges.map((g) => (g.gauge === "4.5" ? { ...g, ...patch } : g)) });
+  const invoice = (lines, usd = false) => ({ number: "T-1", date: "2026-12-12", customerName: "", kind: "", usd, notes: [], lines });
+  // Sliders sold alone: not costed without a price, costed with one.
+  const sliders = invoice([{ productName: "4.5 SS Slider", size: "", finish: "Antique Silver", tapeColor: "", unit: "Pcs", quantity: 10000, amount: 40000 }]);
+  assert.equal(invoiceCosting(sliders, withGauge({})).notCostedRevenue, 40000);
+  const costing = invoiceCosting(sliders, withGauge({ sliderPerPc: 2.5 }));
+  assert.equal(costing.totals.revenue, 40000);
+  assert.ok(Math.abs(costing.totals.materialCost - 25000) < 1);
+  // A sheet once read as dollars is valued in PKR, and the old note goes.
+  const saved = { notes: ["Prices are in US dollars: value and profit are left out."], order: { lines: [{ productName: "#5 Metal Zipper Open End with DA Slider", size: "25 Inch", finish: "Antique Brass", unit: "Pcs", quantity: 140, amount: 30800 }] } };
+  const again = savedInvoice({ recordNumber: "QC-1", reference: "AF-26-1145", documentDate: "2026-08-19", customerName: "Agility" }, saved);
+  assert.equal(again.usd, false);
+  const recosted = invoiceCosting(again, DEFAULT_COSTING_RATES);
+  assert.equal(recosted.totals.revenue, 30800);
+  assert.ok(!recosted.data.notes.some((note) => /dollar/i.test(note)));
+  assert.equal(invoiceCosting(invoice(saved.order.lines.map((l) => ({ ...l, tapeColor: "" })), true), DEFAULT_COSTING_RATES).totals.revenue, 30800);
+});

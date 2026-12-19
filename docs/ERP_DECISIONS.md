@@ -1938,3 +1938,19 @@ navigation.
 - Invoice details "NTN #" shows the company NTN from Settings when the
   invoice has none of its own (it never had one, so with the header line
   gone it printed blank).
+
+## D-087 Every invoice is PKR; sliders sold alone get a buy price (2026-12-19)
+
+- Owner: "nothing is in dollars, treat them as PKR". The one sheet read as
+  dollars (AF-26-1145, Agility) only had "Unit Price (USD)" in its heading
+  (Rs 220 a zipper, 18% GST). Invoice costings now always take the amounts
+  as PKR; recalculation drops the old "Prices are in US dollars" note, so
+  AF-26-1145 gets its Rs 217,360 value back. (AF-26-1196 saved no amounts:
+  it stays "no prices".)
+- Costing rates, per gauge: "Slider sold alone per pc (buy price)". Loose
+  SS / logo / DA / man sliders are costed at it; while it is 0 they stay
+  not costed, as before (D-066). Checked against the Aug–Nov invoices:
+  ZIP-26-498, 501, 462, 405, 400, 430, AF-26-1147, 1142 are slider-only.
+- Plating jobs on the customer's chain stay as the owner set them
+  (2026-11-23): plating is not charged until "Plating per meter" is set,
+  so they show their full value as profit.

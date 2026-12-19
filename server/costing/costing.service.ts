@@ -38,6 +38,8 @@ export const gaugeRatesSchema = z.object({
   aluminiumGramsPerMeter: rate.optional(),
   topStopPerPc: rate,
   pullerPerPc: rate,
+  // D-087; saved before it: 0 (sliders sold alone stay not costed).
+  sliderPerPc: rate.optional(),
 });
 
 export const costingRatesSchema = z.object({
@@ -130,6 +132,7 @@ function readRates(value: string): CostingRates {
     aluminiumGramsPerMeter: gauge.aluminiumGramsPerMeter
       ?? DEFAULT_COSTING_RATES.gauges.find((item) => item.gauge === gauge.gauge)?.aluminiumGramsPerMeter
       ?? DEFAULT_COSTING_RATES.gauges[1].aluminiumGramsPerMeter,
+    sliderPerPc: gauge.sliderPerPc ?? 0,
   }));
   return {
     ...parsed.data,
@@ -436,13 +439,12 @@ export function invoiceCosting(invoice: z.infer<typeof invoiceCostingSchema>["in
   }));
   const probe = costOrder(lines, rates, 0);
   const skipped = new Set(probe.skipped.map((row) => row.lineNo));
-  const value = (keep: (lineNo: number) => boolean) => invoice.usd ? 0
-    : invoice.lines.reduce((total, line, index) => total + (keep(index + 1) ? (line.amount ?? 0) : 0), 0);
+  // Every invoice is in PKR (owner, D-087): a "USD" heading on a sheet was a template slip, never dollars.
+  const value = (keep: (lineNo: number) => boolean) => invoice.lines.reduce((total, line, index) => total + (keep(index + 1) ? (line.amount ?? 0) : 0), 0);
   const revenue = value((lineNo) => !skipped.has(lineNo));
   const notCostedRevenue = value((lineNo) => skipped.has(lineNo));
   const result = costOrder(lines, rates, revenue);
   const notes = [...invoice.notes];
-  if (invoice.usd) notes.push("Prices are in US dollars: value and profit are left out.");
   if (notCostedRevenue > 0) notes.push(`Not costed lines are worth ${money(notCostedRevenue)} (before sales tax), kept apart from the profit.`);
   return {
     data: {
@@ -512,7 +514,8 @@ export function savedInvoice(record: { recordNumber: string; reference: string; 
     date: String(record.documentDate ?? "").slice(0, 10),
     customerName: text(record.customerName, 160),
     kind: text(saved?.kind, 60),
-    usd: notes.some(isUsdNote),
+    // D-087: all invoices are PKR; an old "Prices are in US dollars" note is dropped on recalculation.
+    usd: false,
     notes: notes.filter((note) => !generatedNote(note)),
     lines: lines.map((line: Record<string, unknown>) => {
       const amount = line?.amount === null || line?.amount === undefined || line?.amount === "" ? null : Number(String(line.amount).replace(/,/g, ""));

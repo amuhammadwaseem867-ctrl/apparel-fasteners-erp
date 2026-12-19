@@ -48,6 +48,7 @@ const GAUGE_FIELDS = [
   ["aluminiumGramsPerMeter", "Aluminium teeth grams per meter (chain rolls)"],
   ["topStopPerPc", "Top stop per pc (×2)"],
   ["pullerPerPc", "Puller / slider per pc"],
+  ["sliderPerPc", "Slider sold alone per pc (buy price)"],
 ];
 
 const monthLabel = (month) => (month ? new Date(`${month}-01T00:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : "");
