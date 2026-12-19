@@ -36,6 +36,7 @@ function NonTaxInvoice({ invoice, company, paymentTerms }) {
       company={company}
       title="NON SALES TAX INVOICE"
       longTitle
+      showTaxRegistration={false}
       subtitle={<Af7Fields rows={[["INV #", invoice.invoiceNumber], ["Dated", day(invoice.invoiceDate)]]} />}
     >
       <StatusNotice invoice={invoice} />
@@ -155,7 +156,9 @@ export default function InvoicePrintClient({ id }) {
       <Af7Page
         company={company}
         title="SALES TAX INVOICE"
-        subtitle={<Af7Fields rows={[["Invoice no.", invoice.invoiceNumber], ["Date", day(invoice.invoiceDate)]]} />}
+        showTaxRegistration={false}
+        // D-086: the date and the NTN are in the invoice details below, not repeated here.
+        subtitle={<Af7Fields rows={[["Invoice no.", invoice.invoiceNumber]]} />}
       >
         <StatusNotice invoice={invoice} />
 

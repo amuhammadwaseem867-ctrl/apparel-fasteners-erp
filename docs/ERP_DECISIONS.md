@@ -1910,3 +1910,16 @@ navigation.
 - A sheet that fits keeps its full height (band at the foot); a shrunk one
   ends after its signatures. Checked by printing 3 to 80 order lines with
   the full stock-out receipt: always 1 page; very long orders print small.
+
+## D-086 Invoice headers: no repeated NTN / STRN or date (2026-12-19)
+
+- Owner: what the invoice already shows below should not be repeated in
+  the header; NTN / STRN is in the invoice details, remove it from the top.
+- Sales tax, non sales tax and injection moulding invoices no longer print
+  the company's "NTN / STRN" under the address in the header. The sales tax
+  invoice keeps it as "NTN #" in Invoice details.
+- The sales tax and moulding invoices' header shows only the invoice no.;
+  the date is in Invoice details. The non sales tax invoice, which has no
+  details block, keeps INV # and Dated in its header.
+- Other AF7 documents (gate pass, packing list, order sheet …) keep the
+  NTN / STRN line.

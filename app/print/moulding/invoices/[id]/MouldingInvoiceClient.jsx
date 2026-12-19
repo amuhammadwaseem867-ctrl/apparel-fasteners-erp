@@ -43,7 +43,9 @@ export default function MouldingInvoiceClient({ id }) {
         company={company}
         title={salesTax ? "SALES TAX INVOICE" : "NON SALES TAX INVOICE"}
         longTitle={!salesTax}
-        subtitle={<Af7Fields rows={[["Invoice no.", order.orderNumber], ["Date", day(order.orderDate)]]} />}
+        showTaxRegistration={false}
+        // D-086: the date (and on a sales tax invoice the NTN) are in the invoice details below.
+        subtitle={<Af7Fields rows={[["Invoice no.", order.orderNumber]]} />}
       >
         {order.status === "DRAFT" && <p className="af7__notice">DRAFT: the order is not confirmed. This is not a valid invoice.</p>}
         {order.status === "CANCELLED" && <p className="af7__notice">CANCELLED: this invoice is void.</p>}
