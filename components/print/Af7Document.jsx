@@ -12,7 +12,7 @@ import OnePageFit from "./OnePageFit";
  * onePage (D-085): printed on one A4 page, scaled down when the content is longer.
  * showTaxRegistration: false on invoices (D-086), which print the NTN in their details.
  */
-export function Af7Page({ company, title, subtitle, longTitle = false, onePage = false, showTaxRegistration = true, children }) {
+export function Af7Page({ company, title, subtitle, longTitle = false, onePage = false, showTaxRegistration = false, children }) {
   return (
     <article className={`print-doc__page af7${onePage ? " af7--one-page" : ""}`}>
       {onePage && <OnePageFit />}

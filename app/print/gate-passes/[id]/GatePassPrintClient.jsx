@@ -1,7 +1,7 @@
 "use client";
 
 /*
- * AF7 Inward / Outward Gate Pass (GET /api/gate-passes/[id]): document
+ * AF7 Inward or Outward Gate Pass (one heading per type, D-089) (GET /api/gate-passes/[id]): document
  * information, material details with bags and weights, totals, and the
  * four signatures with the company stamp.
  */
@@ -41,41 +41,40 @@ export default function GatePassPrintClient({ id }) {
       </nav>
       <Af7Page
         company={company}
-        title={<>INWARD / OUTWARD<br />GATE PASS</>}
+        title={inward ? <>INWARD<br />GATE PASS</> : <>OUTWARD<br />GATE PASS</>}
         subtitle={(
           <div>
-            <span className="af7__check"><i>{inward ? "✓" : ""}</i>INWARD</span>
-            <span className="af7__check"><i>{inward ? "" : "✓"}</i>OUTWARD</span>
-            {!inward && <p className="af7__small">{PASS_TYPES[pass.passType]}</p>}
+            <p><strong>Gate pass no.:</strong> {pass.passNumber}</p>
+            <p className="af7__small">{inward ? "Goods coming in" : pass.passType === "OUTWARD_RETURNABLE" ? "Goods going out · returnable" : "Goods going out · non-returnable"}</p>
           </div>
         )}
       >
         {pass.status === "DRAFT" && <p className="af7__notice">NOT APPROVED: goods may not pass the gate on this pass.</p>}
         {pass.status === "CANCELLED" && <p className="af7__notice">CANCELLED: this gate pass is void.</p>}
 
-       <Af7Section number="1" title="Document information">
-  <div className="af7__two">
-    <Af7Fields
-      rows={[
-        ["Date", new Date(pass.createdAt).toLocaleDateString("en-GB")],
-        ["Gate pass no.", pass.passNumber],
-        ["Reference no.", pass.referenceNo || pass.shipmentNumber],
-      ]}
-    />
-
-    <Af7Fields
-      rows={[
-        ["M/s / party name", pass.partyName],
-        ["Purpose", pass.purpose],
-        ["Vehicle number", pass.vehicleNumber],
-        ["Transportation mode", pass.transportationMode || "—"],
-        ...(pass.expectedReturnDate
-          ? [["Return by", pass.expectedReturnDate]]
-          : []),
-      ]}
-    />
-  </div>
-</Af7Section>
+        <Af7Section number="1" title="Document information">
+          <div className="af7__two">
+            <Af7Fields
+              rows={[
+                ["Date", new Date(pass.createdAt).toLocaleDateString("en-GB")],
+                ["Gate pass no.", pass.passNumber],
+                ["Pass type", inward ? "Inward" : pass.passType === "OUTWARD_RETURNABLE" ? "Outward · returnable" : "Outward · non-returnable"],
+                ["Reference no.", pass.referenceNo || pass.shipmentNumber || "—"],
+                [inward ? "Received from (M/s)" : "Sent to (M/s)", pass.partyName],
+                ["Purpose", pass.purpose],
+              ]}
+            />
+            <Af7Fields
+              rows={[
+                ["Vehicle number", pass.vehicleNumber || "—"],
+                ["Driver / carrier", pass.driverName || "—"],
+                ...(pass.driverPhone ? [["Driver phone", pass.driverPhone]] : []),
+                ...(pass.transportationMode ? [["Transporter", pass.transportationMode]] : []),
+                ...(pass.expectedReturnDate ? [["Return by", pass.expectedReturnDate]] : []),
+              ]}
+            />
+          </div>
+        </Af7Section>
         <Af7Section number="2" title="Material details">
           <table className="af7__table">
             <colgroup>
@@ -109,7 +108,9 @@ export default function GatePassPrintClient({ id }) {
         {pass.passedAt && <p className="af7__small" style={{ padding: "0 8px" }}>Passed the gate {new Date(pass.passedAt).toLocaleString("en-GB")}{pass.guardName ? ` · guard ${pass.guardName}` : ""}</p>}
         <div className="af7__spacer" />
         <Af7Section number="4" title="Authorization / signature">
-          <Af7Signatures roles={[["PREPARED BY", pass.createdByName], ["CHECKED BY"], ["AUTHORIZED SIGNATURE", pass.approvedByName], ["RECEIVER / DRIVER SIGNATURE", pass.driverName]]} />
+          <Af7Signatures roles={inward
+            ? [["PREPARED BY", pass.createdByName], ["RECEIVED BY (STORE)"], ["AUTHORIZED SIGNATURE", pass.approvedByName], ["DELIVERED BY / DRIVER", pass.driverName]]
+            : [["PREPARED BY", pass.createdByName], ["CHECKED BY"], ["AUTHORIZED SIGNATURE", pass.approvedByName], ["RECEIVER / DRIVER SIGNATURE", pass.driverName]]} />
         </Af7Section>
       </Af7Page>
     </main>

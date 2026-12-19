@@ -1971,3 +1971,10 @@ navigation.
 - Noting needs sales:update; if it fails the shipment still stands and the
   window says which items were not noted. The server still accepts loose
   lines (old drafts, API); only the window no longer offers them.
+
+## D-089 Gate pass: one heading per type, driver details printed; no NTN under the address (2026-12-19)
+
+- **Gate pass print:** an inward pass prints "INWARD GATE PASS", an outward pass "OUTWARD GATE PASS" with returnable / non-returnable underneath. The old "INWARD / OUTWARD" heading with two ticks is gone. Party label reads "Received from" (inward) or "Sent to" (outward). Inward signatures are Prepared by / Received by (store) / Authorized / Delivered by (driver).
+- **Driver details:** Document information now shows Vehicle number, Driver / carrier and, for a pass made from a shipment, the shipment's driver phone and transporter. The pass's own entry wins over the shipment's. The form field is now "Driver name & phone" (no new column, so no migration).
+- **List:** the type filter adds "Inward only" and "Outward (both)"; each row shows an IN/OUT badge and the driver under the vehicle.
+- **NTN / STRN:** no longer printed under the company address on any document (Af7Page default, purchase order, credit note, invoice Excel header). Invoices keep "NTN #" in their details; the Excel puts it in the field list.

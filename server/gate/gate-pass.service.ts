@@ -207,6 +207,12 @@ export async function getGatePass(id: string) {
   return {
     ...pass,
     shipmentNumber: shipment?.shipmentNumber ?? null,
+    // D-089: driver details on the print. The pass's own entry wins; a pass
+    // made from a shipment falls back to the shipment's transport details.
+    vehicleNumber: pass.vehicleNumber || shipment?.vehicleNumber || null,
+    driverName: pass.driverName || shipment?.driverName || null,
+    driverPhone: shipment?.driverPhone ?? null,
+    transportationMode: shipment?.transporter ?? null,
     overdue: pass.status === "OUT" && Boolean(pass.expectedReturnDate) && pass.expectedReturnDate! < today(),
     createdByName: name(pass.createdBy),
     approvedByName: name(pass.approvedBy),
@@ -227,7 +233,8 @@ export async function listGatePasses(filters: GatePassQuery) {
   let query = db.orm.public.GatePass;
   if (filters.status === "OPEN") query = query.where((row) => row.status.in(["DRAFT", "APPROVED", "OUT"]));
   else if (filters.status) query = query.where({ status: filters.status });
-  if (filters.passType) query = query.where({ passType: filters.passType });
+  if (filters.passType === "OUTWARD") query = query.where((row) => row.passType.in(["OUTWARD_RETURNABLE", "OUTWARD_NON_RETURNABLE"]));
+  else if (filters.passType) query = query.where({ passType: filters.passType });
   if (filters.overdue === "true") query = query.where({ status: "OUT" }).where((row) => row.expectedReturnDate.lt(today()));
   if (filters.search) {
     const pattern = `%${filters.search}%`;

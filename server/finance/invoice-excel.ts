@@ -32,7 +32,6 @@ export async function invoiceWorkbook(id: string) {
   if (company.address) sheet.addRow([String(company.address)]);
   const contact = [company.phone && `Tel: ${company.phone}`, company.email, company.website].filter(Boolean).join("  ·  ");
   if (contact) sheet.addRow([contact]);
-  if (company.taxRegistration) sheet.addRow([`NTN #: ${company.taxRegistration}`]);
   sheet.addRow([]);
   const title = sheet.addRow([TYPE_TITLE[invoice.invoiceType] ?? "INVOICE"]);
   title.font = { bold: true, size: 13 };
@@ -43,6 +42,7 @@ export async function invoiceWorkbook(id: string) {
     ["Invoice no.", invoice.invoiceNumber],
     ["Invoice date", invoice.invoiceDate],
     ["Due date", invoice.dueDate],
+    ["NTN #", company.taxRegistration ? String(company.taxRegistration) : null],
     ["Customer", invoice.customerName],
     ["Address", invoice.customerAddress],
     ["Contact #", invoice.customerPhone],

@@ -71,7 +71,7 @@ function NewGatePassDialog({ onClose, onCreated }) {
           <div className="inv-field"><label htmlFor="gp-party">Party *</label><input id="gp-party" required minLength={2} maxLength={160} placeholder="Supplier, job worker or customer" value={values.partyName} onChange={set("partyName")} /></div>
           <div className="inv-field"><label htmlFor="gp-vehicle">Vehicle</label><input id="gp-vehicle" maxLength={40} value={values.vehicleNumber} onChange={set("vehicleNumber")} /></div>
           <div className="inv-field"><label htmlFor="gp-ref">Reference no.</label><input id="gp-ref" maxLength={80} placeholder="PO, DC or order no." value={values.referenceNo} onChange={set("referenceNo")} /></div>
-          <div className="inv-field"><label htmlFor="gp-driver">Driver / carrier</label><input id="gp-driver" maxLength={120} value={values.driverName} onChange={set("driverName")} /></div>
+          <div className="inv-field"><label htmlFor="gp-driver">Driver name &amp; phone</label><input id="gp-driver" maxLength={120} placeholder="e.g. Aslam · 0300 1234567" value={values.driverName} onChange={set("driverName")} /></div>
           {values.passType === "OUTWARD_RETURNABLE" && (
             <div className="inv-field"><label htmlFor="gp-return">Expected return *</label><input id="gp-return" type="date" required value={values.expectedReturnDate} onChange={set("expectedReturnDate")} /></div>
           )}
@@ -145,7 +145,9 @@ export default function GatePassesPage() {
             <label htmlFor="gp-ptype">Type</label>
             <select id="gp-ptype" value={passType} onChange={(event) => { setPassType(event.target.value); setPage(1); }}>
               <option value="">All types</option>
-              {Object.entries(PASS_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              <option value="INWARD">Inward only</option>
+              <option value="OUTWARD">Outward (both)</option>
+              {Object.entries(PASS_TYPES).filter(([value]) => value !== "INWARD").map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </div>
           <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}><input type="checkbox" checked={overdue} onChange={(event) => { setOverdue(event.target.checked); setPage(1); }} /> Overdue returns only</label>
@@ -159,16 +161,16 @@ export default function GatePassesPage() {
         ) : (
           <div className="inv-table-wrap">
             <table className="inv-table">
-              <thead><tr><th>Pass</th><th>Type</th><th>Party</th><th>Purpose</th><th className="inv-num">Items</th><th>Vehicle</th><th>Return by</th><th>Status</th></tr></thead>
+              <thead><tr><th>Pass</th><th>Type</th><th>Party</th><th>Purpose</th><th className="inv-num">Items</th><th>Vehicle / driver</th><th>Return by</th><th>Status</th></tr></thead>
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.id}>
                     <td data-label="Pass"><Link href={`/dispatch/gate-passes/${row.id}`}><strong>{row.passNumber}</strong></Link><small>{new Date(row.createdAt).toLocaleDateString("en-GB")}</small></td>
-                    <td data-label="Type">{PASS_TYPES[row.passType]}</td>
+                    <td data-label="Type"><span className={`inv-badge inv-badge--${row.passType === "INWARD" ? "good" : "warning"}`}>{row.passType === "INWARD" ? "IN" : "OUT"}</span> {PASS_TYPES[row.passType]}</td>
                     <td data-label="Party">{row.partyName}</td>
                     <td data-label="Purpose">{row.purpose}</td>
                     <td data-label="Items" className="inv-num">{row.lineCount}</td>
-                    <td data-label="Vehicle">{row.vehicleNumber || "—"}</td>
+                    <td data-label="Vehicle / driver">{row.vehicleNumber || "—"}{row.driverName ? <small>{row.driverName}</small> : null}</td>
                     <td data-label="Return by">{row.expectedReturnDate ?? "—"}</td>
                     <td data-label="Status"><GatePassStatusBadge status={row.status} overdue={row.overdue} /></td>
                   </tr>

@@ -58,7 +58,7 @@ export const gatePassReturnSchema = z.object({
 
 export const gatePassQuerySchema = z.object({
   status: z.enum(["DRAFT", "APPROVED", "OUT", "COMPLETED", "CANCELLED", "OPEN", ""]).default(""),
-  passType: z.enum([...GATE_PASS_TYPES, ""]).default(""),
+  passType: z.enum([...GATE_PASS_TYPES, "OUTWARD", ""]).default(""),
   overdue: z.enum(["true", ""]).default(""),
   search: z.string().trim().max(120).default(""),
   page: z.coerce.number().int().min(1).max(100000).default(1),
