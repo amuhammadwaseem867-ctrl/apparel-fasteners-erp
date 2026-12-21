@@ -2052,3 +2052,14 @@ navigation.
   and every archived document is PKR.
 - Customer ledger: an old khata line whose reference is an archived
   document links to its print.
+- Done 2026-12-21 on live: 97 customers, 1,640 khata lines, 4 customers
+  added, 176 of 183 archived documents linked; receivables in the khata
+  2,12,41,631 → 2,89,13,461 (ERP invoices come on top). File names matched
+  to the ERP's: "The Uniworth" → Uniworth Apparel (Private) Limited,
+  "Lazianda" → Lazienda Denim, "Leather Field" → Leather Fiel Pvt Ltd.
+  Khata lines already issued in the ERP were left out so nothing counts
+  twice: Uniworth AF7-26-003 (ERP AF7-26-0003) and AR Jadoon INJ-25-043
+  (ERP AF7-26-0008, owner confirmed). Dates written as text were read as
+  day-month-year; a line with only a month takes the previous line's date
+  and is marked "date missing". A second dry run changed nothing. The
+  route was removed and the token disabled.
