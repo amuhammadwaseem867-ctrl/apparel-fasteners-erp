@@ -83,9 +83,16 @@ export async function syncKhata(input: unknown, actorId: string, options: { dryR
         const found = await rows<{ id: string; before: string; erp: string }>(tx, db.raw.sql`
           select c.id::text as id,
             (c."openingBalance" + coalesce((select sum(debit - credit) from erp_customer_ledger_entries e where e."customerId" = c.id), 0))::text as before,
-            ((select count(*) from erp_invoices i where i."customerId" = c.id and i.status = 'ISSUED')
-              + (select count(*) from erp_customer_receipts r where r."customerId" = c.id and r.status = 'POSTED')
-              + (select count(*) from erp_credit_notes n where n."customerId" = c.id))::text as erp
+            coalesce((select string_agg(t.label, '; ' order by t.label) from (
+              select 'Invoice ' || i."invoiceNumber" || ' ' || i."invoiceDate" || ' ' || i."totalAmount"::text as label
+                from erp_invoices i where i."customerId" = c.id and i.status = 'ISSUED'
+              union all
+              select 'Receipt ' || r."receiptNumber" || ' ' || r."receiptDate" || ' ' || r.amount::text
+                from erp_customer_receipts r where r."customerId" = c.id and r.status = 'POSTED'
+              union all
+              select 'Credit note ' || n."creditNumber" || ' ' || n."creditDate"
+                from erp_credit_notes n where n."customerId" = c.id
+            ) t), '') as erp
           from erp_customers c
           where lower(trim(c.name)) in (lower(trim(${customer.name})), lower(trim(${customer.sheet})))
           order by c."createdAt" limit 1
@@ -165,7 +172,8 @@ export async function syncKhata(input: unknown, actorId: string, options: { dryR
         }
         report.push({
           customer: customer.name, added, before: found[0] ? Number(found[0].before) : 0, after: balance / 100, lines: lines.length,
-          erpTransactions: found[0] ? Number(found[0].erp) : 0,
+          // ERP invoices, receipts and credit notes stay and add to this khata.
+          erpTransactions: found[0]?.erp ? found[0].erp.split("; ") : [],
         });
       }
 
@@ -192,7 +200,7 @@ export async function syncKhata(input: unknown, actorId: string, options: { dryR
         before: Math.round(report.reduce((sum, row) => sum + Number(row.before), 0) * 100) / 100,
         after: Math.round(report.reduce((sum, row) => sum + Number(row.after), 0) * 100) / 100,
         changed: report.filter((row) => Math.abs(Number(row.before) - Number(row.after)) > 0.005),
-        withErpTransactions: report.filter((row) => Number(row.erpTransactions) > 0),
+        withErpTransactions: report.filter((row) => (row.erpTransactions as string[]).length > 0),
         customersNotInFile: others.map((row) => ({ name: row.name, khataBalance: Number(row.balance) })),
         archiveLinked: `${archive.linked} of ${archive.total}`,
       };
