@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'8781662b63735e667b96f022fd06c1dec53535a404235fa10ee7bc3b5306c58d'>;
+  StorageHashBase<'26a7c6100a16079e7f537bb005d83d103039f62d95ba42985b29393818e9f004'>;
 export type ExecutionHash =
-  ExecutionHashBase<'f7c23adfbc5a06a475dd2fb754fa6671f58ae5681e1a7283042684294c5d4be7'>;
+  ExecutionHashBase<'2738950b9f09e65d8be2ee4dc7db99c5d3e8812a02768f8af3520aa01aab1282'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -239,6 +239,43 @@ export type FieldOutputTypes = {
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['output'];
       readonly updatedBy: CodecTypes['pg/uuid@1']['output'] | null;
       readonly value: CodecTypes['pg/text@1']['output'];
+    };
+    readonly ArchivedInvoice: {
+      readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
+      readonly createdBy: CodecTypes['pg/uuid@1']['output'];
+      readonly currency: CodecTypes['pg/text@1']['output'];
+      readonly customerAddress: CodecTypes['pg/text@1']['output'] | null;
+      readonly customerContact: CodecTypes['pg/text@1']['output'] | null;
+      readonly customerId: CodecTypes['pg/uuid@1']['output'] | null;
+      readonly customerName: CodecTypes['pg/text@1']['output'] | null;
+      readonly customerNtn: CodecTypes['pg/text@1']['output'] | null;
+      readonly customerPhone: CodecTypes['pg/text@1']['output'] | null;
+      readonly customerPo: CodecTypes['pg/text@1']['output'] | null;
+      readonly customerStrn: CodecTypes['pg/text@1']['output'] | null;
+      readonly documentDate: CodecTypes['pg/text@1']['output'];
+      readonly id: CodecTypes['pg/uuid@1']['output'];
+      readonly kind: CodecTypes['pg/text@1']['output'];
+      readonly notes: CodecTypes['pg/text@1']['output'] | null;
+      readonly number: CodecTypes['pg/text@1']['output'];
+      readonly sourceFile: CodecTypes['pg/text@1']['output'] | null;
+      readonly subtotal: CodecTypes['pg/numeric@1']['output'];
+      readonly taxTotal: CodecTypes['pg/numeric@1']['output'];
+      readonly totalAmount: CodecTypes['pg/numeric@1']['output'];
+      readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['output'];
+    };
+    readonly ArchivedInvoiceLine: {
+      readonly amount: CodecTypes['pg/numeric@1']['output'] | null;
+      readonly archiveId: CodecTypes['pg/uuid@1']['output'];
+      readonly description: CodecTypes['pg/text@1']['output'];
+      readonly finish: CodecTypes['pg/text@1']['output'] | null;
+      readonly id: CodecTypes['pg/uuid@1']['output'];
+      readonly lineNo: CodecTypes['pg/int4@1']['output'];
+      readonly po: CodecTypes['pg/text@1']['output'] | null;
+      readonly quantity: CodecTypes['pg/numeric@1']['output'];
+      readonly rate: CodecTypes['pg/numeric@1']['output'] | null;
+      readonly size: CodecTypes['pg/text@1']['output'] | null;
+      readonly tapeColor: CodecTypes['pg/text@1']['output'] | null;
+      readonly unit: CodecTypes['pg/text@1']['output'];
     };
     readonly AttendanceRecord: {
       readonly date: CodecTypes['pg/text@1']['output'];
@@ -1491,6 +1528,43 @@ export type FieldInputTypes = {
       readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['input'];
       readonly updatedBy: CodecTypes['pg/uuid@1']['input'] | null;
       readonly value: CodecTypes['pg/text@1']['input'];
+    };
+    readonly ArchivedInvoice: {
+      readonly createdAt: CodecTypes['pg/timestamptz-string@1']['input'];
+      readonly createdBy: CodecTypes['pg/uuid@1']['input'];
+      readonly currency: CodecTypes['pg/text@1']['input'];
+      readonly customerAddress: CodecTypes['pg/text@1']['input'] | null;
+      readonly customerContact: CodecTypes['pg/text@1']['input'] | null;
+      readonly customerId: CodecTypes['pg/uuid@1']['input'] | null;
+      readonly customerName: CodecTypes['pg/text@1']['input'] | null;
+      readonly customerNtn: CodecTypes['pg/text@1']['input'] | null;
+      readonly customerPhone: CodecTypes['pg/text@1']['input'] | null;
+      readonly customerPo: CodecTypes['pg/text@1']['input'] | null;
+      readonly customerStrn: CodecTypes['pg/text@1']['input'] | null;
+      readonly documentDate: CodecTypes['pg/text@1']['input'];
+      readonly id: CodecTypes['pg/uuid@1']['input'];
+      readonly kind: CodecTypes['pg/text@1']['input'];
+      readonly notes: CodecTypes['pg/text@1']['input'] | null;
+      readonly number: CodecTypes['pg/text@1']['input'];
+      readonly sourceFile: CodecTypes['pg/text@1']['input'] | null;
+      readonly subtotal: CodecTypes['pg/numeric@1']['input'];
+      readonly taxTotal: CodecTypes['pg/numeric@1']['input'];
+      readonly totalAmount: CodecTypes['pg/numeric@1']['input'];
+      readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['input'];
+    };
+    readonly ArchivedInvoiceLine: {
+      readonly amount: CodecTypes['pg/numeric@1']['input'] | null;
+      readonly archiveId: CodecTypes['pg/uuid@1']['input'];
+      readonly description: CodecTypes['pg/text@1']['input'];
+      readonly finish: CodecTypes['pg/text@1']['input'] | null;
+      readonly id: CodecTypes['pg/uuid@1']['input'];
+      readonly lineNo: CodecTypes['pg/int4@1']['input'];
+      readonly po: CodecTypes['pg/text@1']['input'] | null;
+      readonly quantity: CodecTypes['pg/numeric@1']['input'];
+      readonly rate: CodecTypes['pg/numeric@1']['input'] | null;
+      readonly size: CodecTypes['pg/text@1']['input'] | null;
+      readonly tapeColor: CodecTypes['pg/text@1']['input'] | null;
+      readonly unit: CodecTypes['pg/text@1']['input'];
     };
     readonly AttendanceRecord: {
       readonly date: CodecTypes['pg/text@1']['input'];
@@ -3016,6 +3090,43 @@ export type StorageColumnTypes = {
       readonly status: CodecTypes['pg/text@1']['output'];
       readonly vehicleNumber: CodecTypes['pg/text@1']['output'] | null;
     };
+    readonly erp_invoice_archive: {
+      readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
+      readonly createdBy: CodecTypes['pg/uuid@1']['output'];
+      readonly currency: CodecTypes['pg/text@1']['output'];
+      readonly customerAddress: CodecTypes['pg/text@1']['output'] | null;
+      readonly customerContact: CodecTypes['pg/text@1']['output'] | null;
+      readonly customerId: CodecTypes['pg/uuid@1']['output'] | null;
+      readonly customerName: CodecTypes['pg/text@1']['output'] | null;
+      readonly customerNtn: CodecTypes['pg/text@1']['output'] | null;
+      readonly customerPhone: CodecTypes['pg/text@1']['output'] | null;
+      readonly customerPo: CodecTypes['pg/text@1']['output'] | null;
+      readonly customerStrn: CodecTypes['pg/text@1']['output'] | null;
+      readonly documentDate: CodecTypes['pg/text@1']['output'];
+      readonly id: CodecTypes['pg/uuid@1']['output'];
+      readonly kind: CodecTypes['pg/text@1']['output'];
+      readonly notes: CodecTypes['pg/text@1']['output'] | null;
+      readonly number: CodecTypes['pg/text@1']['output'];
+      readonly sourceFile: CodecTypes['pg/text@1']['output'] | null;
+      readonly subtotal: CodecTypes['pg/numeric@1']['output'];
+      readonly taxTotal: CodecTypes['pg/numeric@1']['output'];
+      readonly totalAmount: CodecTypes['pg/numeric@1']['output'];
+      readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['output'];
+    };
+    readonly erp_invoice_archive_lines: {
+      readonly amount: CodecTypes['pg/numeric@1']['output'] | null;
+      readonly archiveId: CodecTypes['pg/uuid@1']['output'];
+      readonly description: CodecTypes['pg/text@1']['output'];
+      readonly finish: CodecTypes['pg/text@1']['output'] | null;
+      readonly id: CodecTypes['pg/uuid@1']['output'];
+      readonly lineNo: CodecTypes['pg/int4@1']['output'];
+      readonly po: CodecTypes['pg/text@1']['output'] | null;
+      readonly quantity: CodecTypes['pg/numeric@1']['output'];
+      readonly rate: CodecTypes['pg/numeric@1']['output'] | null;
+      readonly size: CodecTypes['pg/text@1']['output'] | null;
+      readonly tapeColor: CodecTypes['pg/text@1']['output'] | null;
+      readonly unit: CodecTypes['pg/text@1']['output'];
+    };
     readonly erp_invoice_lines: {
       readonly description: CodecTypes['pg/text@1']['output'];
       readonly discountAmount: CodecTypes['pg/numeric@1']['output'];
@@ -4268,6 +4379,43 @@ export type StorageColumnInputTypes = {
       readonly status: CodecTypes['pg/text@1']['input'];
       readonly vehicleNumber: CodecTypes['pg/text@1']['input'] | null;
     };
+    readonly erp_invoice_archive: {
+      readonly createdAt: CodecTypes['pg/timestamptz-string@1']['input'];
+      readonly createdBy: CodecTypes['pg/uuid@1']['input'];
+      readonly currency: CodecTypes['pg/text@1']['input'];
+      readonly customerAddress: CodecTypes['pg/text@1']['input'] | null;
+      readonly customerContact: CodecTypes['pg/text@1']['input'] | null;
+      readonly customerId: CodecTypes['pg/uuid@1']['input'] | null;
+      readonly customerName: CodecTypes['pg/text@1']['input'] | null;
+      readonly customerNtn: CodecTypes['pg/text@1']['input'] | null;
+      readonly customerPhone: CodecTypes['pg/text@1']['input'] | null;
+      readonly customerPo: CodecTypes['pg/text@1']['input'] | null;
+      readonly customerStrn: CodecTypes['pg/text@1']['input'] | null;
+      readonly documentDate: CodecTypes['pg/text@1']['input'];
+      readonly id: CodecTypes['pg/uuid@1']['input'];
+      readonly kind: CodecTypes['pg/text@1']['input'];
+      readonly notes: CodecTypes['pg/text@1']['input'] | null;
+      readonly number: CodecTypes['pg/text@1']['input'];
+      readonly sourceFile: CodecTypes['pg/text@1']['input'] | null;
+      readonly subtotal: CodecTypes['pg/numeric@1']['input'];
+      readonly taxTotal: CodecTypes['pg/numeric@1']['input'];
+      readonly totalAmount: CodecTypes['pg/numeric@1']['input'];
+      readonly updatedAt: CodecTypes['pg/timestamptz-string@1']['input'];
+    };
+    readonly erp_invoice_archive_lines: {
+      readonly amount: CodecTypes['pg/numeric@1']['input'] | null;
+      readonly archiveId: CodecTypes['pg/uuid@1']['input'];
+      readonly description: CodecTypes['pg/text@1']['input'];
+      readonly finish: CodecTypes['pg/text@1']['input'] | null;
+      readonly id: CodecTypes['pg/uuid@1']['input'];
+      readonly lineNo: CodecTypes['pg/int4@1']['input'];
+      readonly po: CodecTypes['pg/text@1']['input'] | null;
+      readonly quantity: CodecTypes['pg/numeric@1']['input'];
+      readonly rate: CodecTypes['pg/numeric@1']['input'] | null;
+      readonly size: CodecTypes['pg/text@1']['input'] | null;
+      readonly tapeColor: CodecTypes['pg/text@1']['input'] | null;
+      readonly unit: CodecTypes['pg/text@1']['input'];
+    };
     readonly erp_invoice_lines: {
       readonly description: CodecTypes['pg/text@1']['input'];
       readonly discountAmount: CodecTypes['pg/numeric@1']['input'];
@@ -5249,6 +5397,48 @@ export namespace Models {
     value: CodecTypes['pg/text@1']['output'];
     readonly [RelationKeys]?: never;
   };
+  export type public_ArchivedInvoice = {
+    createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
+    createdBy: CodecTypes['pg/uuid@1']['output'];
+    currency: CodecTypes['pg/text@1']['output'];
+    customerAddress: CodecTypes['pg/text@1']['output'] | null;
+    customerContact: CodecTypes['pg/text@1']['output'] | null;
+    customerId: CodecTypes['pg/uuid@1']['output'] | null;
+    customerName: CodecTypes['pg/text@1']['output'] | null;
+    customerNtn: CodecTypes['pg/text@1']['output'] | null;
+    customerPhone: CodecTypes['pg/text@1']['output'] | null;
+    customerPo: CodecTypes['pg/text@1']['output'] | null;
+    customerStrn: CodecTypes['pg/text@1']['output'] | null;
+    documentDate: CodecTypes['pg/text@1']['output'];
+    id: CodecTypes['pg/uuid@1']['output'];
+    kind: CodecTypes['pg/text@1']['output'];
+    notes: CodecTypes['pg/text@1']['output'] | null;
+    number: CodecTypes['pg/text@1']['output'];
+    sourceFile: CodecTypes['pg/text@1']['output'] | null;
+    subtotal: CodecTypes['pg/numeric@1']['output'];
+    taxTotal: CodecTypes['pg/numeric@1']['output'];
+    totalAmount: CodecTypes['pg/numeric@1']['output'];
+    updatedAt: CodecTypes['pg/timestamptz-string@1']['output'];
+    customer: public_Customer | null;
+    lines: public_ArchivedInvoiceLine[];
+    readonly [RelationKeys]?: 'customer' | 'lines';
+  };
+  export type public_ArchivedInvoiceLine = {
+    amount: CodecTypes['pg/numeric@1']['output'] | null;
+    archiveId: CodecTypes['pg/uuid@1']['output'];
+    description: CodecTypes['pg/text@1']['output'];
+    finish: CodecTypes['pg/text@1']['output'] | null;
+    id: CodecTypes['pg/uuid@1']['output'];
+    lineNo: CodecTypes['pg/int4@1']['output'];
+    po: CodecTypes['pg/text@1']['output'] | null;
+    quantity: CodecTypes['pg/numeric@1']['output'];
+    rate: CodecTypes['pg/numeric@1']['output'] | null;
+    size: CodecTypes['pg/text@1']['output'] | null;
+    tapeColor: CodecTypes['pg/text@1']['output'] | null;
+    unit: CodecTypes['pg/text@1']['output'];
+    archive: public_ArchivedInvoice;
+    readonly [RelationKeys]?: 'archive';
+  };
   export type public_AttendanceRecord = {
     date: CodecTypes['pg/text@1']['output'];
     employeeId: CodecTypes['pg/uuid@1']['output'];
@@ -5433,11 +5623,13 @@ export namespace Models {
     status: CodecTypes['pg/text@1']['output'];
     strn: CodecTypes['pg/text@1']['output'] | null;
     updatedAt: CodecTypes['pg/timestamptz-string@1']['output'];
+    archivedInvoices: public_ArchivedInvoice[];
     invoices: public_Invoice[];
     mouldingOrders: public_MouldingOrder[];
     oldEntries: public_CustomerLedgerEntry[];
     salesOrders: public_SalesOrder[];
-    readonly [RelationKeys]?: 'invoices' | 'mouldingOrders' | 'oldEntries' | 'salesOrders';
+    readonly [RelationKeys]?:
+      'archivedInvoices' | 'invoices' | 'mouldingOrders' | 'oldEntries' | 'salesOrders';
   };
   export type public_CustomerLedgerEntry = {
     createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
@@ -6751,6 +6943,8 @@ export namespace Models {
 export declare const models: {
   public: {
     AppSetting: Models.public_AppSetting;
+    ArchivedInvoice: Models.public_ArchivedInvoice;
+    ArchivedInvoiceLine: Models.public_ArchivedInvoiceLine;
     AttendanceRecord: Models.public_AttendanceRecord;
     AuditLog: Models.public_AuditLog;
     Batch: Models.public_Batch;
@@ -8989,6 +9183,290 @@ type ContractBase = Omit<
                 },
               ];
               foreignKeys: readonly [];
+            };
+            readonly erp_invoice_archive: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly createdBy: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly currency: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'PKR'>;
+                  };
+                  readonly many: false;
+                };
+                readonly customerAddress: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly customerContact: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly customerId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly customerName: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly customerNtn: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly customerPhone: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly customerPo: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly customerStrn: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly documentDate: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly kind: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly notes: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly number: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly sourceFile: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly subtotal: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/numeric@1', '0'>;
+                  };
+                  readonly many: false;
+                };
+                readonly taxTotal: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/numeric@1', '0'>;
+                  };
+                  readonly many: false;
+                };
+                readonly totalAmount: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/numeric@1', '0'>;
+                  };
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['number'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'erp_invoice_archive_customerId_idx_b2a8a46c';
+                  readonly prefix: 'erp_invoice_archive_customerId_idx';
+                  readonly columns: readonly ['customerId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'erp_invoice_archive_documentDate_idx_10f15229';
+                  readonly prefix: 'erp_invoice_archive_documentDate_idx';
+                  readonly columns: readonly ['documentDate'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'erp_invoice_archive_kind_idx_c9ca668f';
+                  readonly prefix: 'erp_invoice_archive_kind_idx';
+                  readonly columns: readonly ['kind'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'erp_invoice_archive';
+                    readonly columns: readonly ['customerId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'erp_customers';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly erp_invoice_archive_lines: {
+              columns: {
+                readonly amount: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly archiveId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly description: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly finish: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly lineNo: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly po: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly quantity: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly rate: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly size: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly tapeColor: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly unit: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['archiveId', 'lineNo'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'erp_invoice_archive_lines_archiveId_idx_334e2044';
+                  readonly prefix: 'erp_invoice_archive_lines_archiveId_idx';
+                  readonly columns: readonly ['archiveId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'erp_invoice_archive_lines';
+                    readonly columns: readonly ['archiveId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'erp_invoice_archive';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly erp_invoice_lines: {
               columns: {
@@ -16781,6 +17259,14 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'GatePass';
     };
+    readonly erp_invoice_archive: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ArchivedInvoice';
+    };
+    readonly erp_invoice_archive_lines: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ArchivedInvoiceLine';
+    };
     readonly erp_invoice_lines: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'InvoiceLine';
@@ -17075,6 +17561,236 @@ type ContractBase = Omit<
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly updatedBy: { readonly column: 'updatedBy' };
                 readonly value: { readonly column: 'value' };
+              };
+            };
+          };
+          readonly ArchivedInvoice: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+              readonly createdBy: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly currency: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly customerAddress: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly customerContact: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly customerId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly customerName: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly customerNtn: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly customerPhone: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly customerPo: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly customerStrn: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly documentDate: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly kind: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly notes: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly number: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly sourceFile: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly subtotal: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/numeric@1' };
+              };
+              readonly taxTotal: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/numeric@1' };
+              };
+              readonly totalAmount: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/numeric@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-string@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly customer: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Customer';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['customerId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly lines: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ArchivedInvoiceLine';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['archiveId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'erp_invoice_archive';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly createdBy: { readonly column: 'createdBy' };
+                readonly currency: { readonly column: 'currency' };
+                readonly customerAddress: { readonly column: 'customerAddress' };
+                readonly customerContact: { readonly column: 'customerContact' };
+                readonly customerId: { readonly column: 'customerId' };
+                readonly customerName: { readonly column: 'customerName' };
+                readonly customerNtn: { readonly column: 'customerNtn' };
+                readonly customerPhone: { readonly column: 'customerPhone' };
+                readonly customerPo: { readonly column: 'customerPo' };
+                readonly customerStrn: { readonly column: 'customerStrn' };
+                readonly documentDate: { readonly column: 'documentDate' };
+                readonly id: { readonly column: 'id' };
+                readonly kind: { readonly column: 'kind' };
+                readonly notes: { readonly column: 'notes' };
+                readonly number: { readonly column: 'number' };
+                readonly sourceFile: { readonly column: 'sourceFile' };
+                readonly subtotal: { readonly column: 'subtotal' };
+                readonly taxTotal: { readonly column: 'taxTotal' };
+                readonly totalAmount: { readonly column: 'totalAmount' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
+          readonly ArchivedInvoiceLine: {
+            readonly fields: {
+              readonly amount: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/numeric@1' };
+              };
+              readonly archiveId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly description: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly finish: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly lineNo: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly po: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly quantity: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/numeric@1' };
+              };
+              readonly rate: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/numeric@1' };
+              };
+              readonly size: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly tapeColor: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly unit: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly archive: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ArchivedInvoice';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['archiveId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'erp_invoice_archive_lines';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly amount: { readonly column: 'amount' };
+                readonly archiveId: { readonly column: 'archiveId' };
+                readonly description: { readonly column: 'description' };
+                readonly finish: { readonly column: 'finish' };
+                readonly id: { readonly column: 'id' };
+                readonly lineNo: { readonly column: 'lineNo' };
+                readonly po: { readonly column: 'po' };
+                readonly quantity: { readonly column: 'quantity' };
+                readonly rate: { readonly column: 'rate' };
+                readonly size: { readonly column: 'size' };
+                readonly tapeColor: { readonly column: 'tapeColor' };
+                readonly unit: { readonly column: 'unit' };
               };
             };
           };
@@ -18055,6 +18771,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly archivedInvoices: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ArchivedInvoice';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['customerId'];
+                };
+              };
               readonly invoices: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -25732,6 +26459,22 @@ type ContractBase = Omit<
           readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'erp_gate_passes';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'erp_invoice_archive';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'erp_invoice_archive_lines';
             readonly field: 'id';
             readonly namespace: 'public';
           };

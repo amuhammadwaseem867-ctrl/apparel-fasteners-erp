@@ -381,3 +381,10 @@
     outline: none;
   }
 }
+
+/* Archive notes (D-080) show on screen only. */
+@media print {
+  .print-doc__no-print-note {
+    display: none !important;
+  }
+}

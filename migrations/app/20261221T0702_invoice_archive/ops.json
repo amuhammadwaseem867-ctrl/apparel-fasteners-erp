@@ -1,0 +1,404 @@
+[
+  {
+    "id": "table.erp_invoice_archive",
+    "label": "Create table \"erp_invoice_archive\"",
+    "summary": "Creates table \"erp_invoice_archive\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "erp_invoice_archive"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"erp_invoice_archive\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_invoice_archive\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"erp_invoice_archive\"",
+        "sql": "CREATE TABLE \"public\".\"erp_invoice_archive\" (\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"createdBy\" uuid NOT NULL,\n  \"currency\" text DEFAULT 'PKR' NOT NULL,\n  \"customerAddress\" text,\n  \"customerContact\" text,\n  \"customerId\" uuid,\n  \"customerName\" text,\n  \"customerNtn\" text,\n  \"customerPhone\" text,\n  \"customerPo\" text,\n  \"customerStrn\" text,\n  \"documentDate\" text NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"kind\" text NOT NULL,\n  \"notes\" text,\n  \"number\" text NOT NULL,\n  \"sourceFile\" text,\n  \"subtotal\" numeric DEFAULT '0'::numeric NOT NULL,\n  \"taxTotal\" numeric DEFAULT '0'::numeric NOT NULL,\n  \"totalAmount\" numeric DEFAULT '0'::numeric NOT NULL,\n  \"updatedAt\" timestamptz DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"erp_invoice_archive_currency_194e0c82\" CHECK (\"currency\" IN ('PKR', 'USD')),\n  CONSTRAINT \"erp_invoice_archive_kind_27ea3b07\" CHECK (\"kind\" IN ('SALES_TAX', 'NON_TAX', 'PROFORMA', 'ORDER_SHEET'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"erp_invoice_archive\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_invoice_archive\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table.erp_invoice_archive_lines",
+    "label": "Create table \"erp_invoice_archive_lines\"",
+    "summary": "Creates table \"erp_invoice_archive_lines\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "erp_invoice_archive_lines"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"erp_invoice_archive_lines\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_invoice_archive_lines\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"erp_invoice_archive_lines\"",
+        "sql": "CREATE TABLE \"public\".\"erp_invoice_archive_lines\" (\n  \"amount\" numeric,\n  \"archiveId\" uuid NOT NULL,\n  \"description\" text NOT NULL,\n  \"finish\" text,\n  \"id\" uuid NOT NULL,\n  \"lineNo\" int4 NOT NULL,\n  \"po\" text,\n  \"quantity\" numeric NOT NULL,\n  \"rate\" numeric,\n  \"size\" text,\n  \"tapeColor\" text,\n  \"unit\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"erp_invoice_archive_lines\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_invoice_archive_lines\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.erp_invoice_archive.erp_invoice_archive_number_key",
+    "label": "Add unique constraint on \"erp_invoice_archive\" (number)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "erp_invoice_archive_number_key",
+        "table": "erp_invoice_archive"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"erp_invoice_archive_number_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_invoice_archive_number_key",
+          "public",
+          "\"public\".\"erp_invoice_archive\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"erp_invoice_archive_number_key\"",
+        "sql": "ALTER TABLE \"public\".\"erp_invoice_archive\" ADD CONSTRAINT \"erp_invoice_archive_number_key\" UNIQUE (\"number\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"erp_invoice_archive_number_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_invoice_archive_number_key",
+          "public",
+          "\"public\".\"erp_invoice_archive\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.erp_invoice_archive_lines.erp_invoice_archive_lines_archiveId_lineNo_key",
+    "label": "Add unique constraint on \"erp_invoice_archive_lines\" (archiveId, lineNo)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "erp_invoice_archive_lines_archiveId_lineNo_key",
+        "table": "erp_invoice_archive_lines"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"erp_invoice_archive_lines_archiveId_lineNo_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_invoice_archive_lines_archiveId_lineNo_key",
+          "public",
+          "\"public\".\"erp_invoice_archive_lines\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"erp_invoice_archive_lines_archiveId_lineNo_key\"",
+        "sql": "ALTER TABLE \"public\".\"erp_invoice_archive_lines\" ADD CONSTRAINT \"erp_invoice_archive_lines_archiveId_lineNo_key\" UNIQUE (\"archiveId\", \"lineNo\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"erp_invoice_archive_lines_archiveId_lineNo_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_invoice_archive_lines_archiveId_lineNo_key",
+          "public",
+          "\"public\".\"erp_invoice_archive_lines\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.erp_invoice_archive.erp_invoice_archive_customerId_idx_b2a8a46c",
+    "label": "Create index \"erp_invoice_archive_customerId_idx_b2a8a46c\" on \"erp_invoice_archive\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "erp_invoice_archive_customerId_idx_b2a8a46c",
+        "table": "erp_invoice_archive"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"erp_invoice_archive_customerId_idx_b2a8a46c\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_invoice_archive_customerId_idx_b2a8a46c\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"erp_invoice_archive_customerId_idx_b2a8a46c\"",
+        "sql": "CREATE INDEX \"erp_invoice_archive_customerId_idx_b2a8a46c\" ON \"public\".\"erp_invoice_archive\" (\"customerId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"erp_invoice_archive_customerId_idx_b2a8a46c\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_invoice_archive_customerId_idx_b2a8a46c\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.erp_invoice_archive.erp_invoice_archive_documentDate_idx_10f15229",
+    "label": "Create index \"erp_invoice_archive_documentDate_idx_10f15229\" on \"erp_invoice_archive\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "erp_invoice_archive_documentDate_idx_10f15229",
+        "table": "erp_invoice_archive"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"erp_invoice_archive_documentDate_idx_10f15229\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_invoice_archive_documentDate_idx_10f15229\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"erp_invoice_archive_documentDate_idx_10f15229\"",
+        "sql": "CREATE INDEX \"erp_invoice_archive_documentDate_idx_10f15229\" ON \"public\".\"erp_invoice_archive\" (\"documentDate\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"erp_invoice_archive_documentDate_idx_10f15229\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_invoice_archive_documentDate_idx_10f15229\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.erp_invoice_archive.erp_invoice_archive_kind_idx_c9ca668f",
+    "label": "Create index \"erp_invoice_archive_kind_idx_c9ca668f\" on \"erp_invoice_archive\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "erp_invoice_archive_kind_idx_c9ca668f",
+        "table": "erp_invoice_archive"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"erp_invoice_archive_kind_idx_c9ca668f\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_invoice_archive_kind_idx_c9ca668f\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"erp_invoice_archive_kind_idx_c9ca668f\"",
+        "sql": "CREATE INDEX \"erp_invoice_archive_kind_idx_c9ca668f\" ON \"public\".\"erp_invoice_archive\" (\"kind\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"erp_invoice_archive_kind_idx_c9ca668f\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_invoice_archive_kind_idx_c9ca668f\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.erp_invoice_archive_lines.erp_invoice_archive_lines_archiveId_idx_334e2044",
+    "label": "Create index \"erp_invoice_archive_lines_archiveId_idx_334e2044\" on \"erp_invoice_archive_lines\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "erp_invoice_archive_lines_archiveId_idx_334e2044",
+        "table": "erp_invoice_archive_lines"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"erp_invoice_archive_lines_archiveId_idx_334e2044\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_invoice_archive_lines_archiveId_idx_334e2044\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"erp_invoice_archive_lines_archiveId_idx_334e2044\"",
+        "sql": "CREATE INDEX \"erp_invoice_archive_lines_archiveId_idx_334e2044\" ON \"public\".\"erp_invoice_archive_lines\" (\"archiveId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"erp_invoice_archive_lines_archiveId_idx_334e2044\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_invoice_archive_lines_archiveId_idx_334e2044\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.erp_invoice_archive.erp_invoice_archive_customerId_fkey",
+    "label": "Add foreign key \"erp_invoice_archive_customerId_fkey\" on \"erp_invoice_archive\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "erp_invoice_archive_customerId_fkey",
+        "table": "erp_invoice_archive"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"erp_invoice_archive_customerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_invoice_archive_customerId_fkey",
+          "public",
+          "\"public\".\"erp_invoice_archive\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"erp_invoice_archive_customerId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"erp_invoice_archive\"\nADD CONSTRAINT \"erp_invoice_archive_customerId_fkey\"\nFOREIGN KEY (\"customerId\")\nREFERENCES \"public\".\"erp_customers\" (\"id\")\nON DELETE SET NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"erp_invoice_archive_customerId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_invoice_archive_customerId_fkey",
+          "public",
+          "\"public\".\"erp_invoice_archive\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.erp_invoice_archive_lines.erp_invoice_archive_lines_archiveId_fkey",
+    "label": "Add foreign key \"erp_invoice_archive_lines_archiveId_fkey\" on \"erp_invoice_archive_lines\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "erp_invoice_archive_lines_archiveId_fkey",
+        "table": "erp_invoice_archive_lines"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"erp_invoice_archive_lines_archiveId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_invoice_archive_lines_archiveId_fkey",
+          "public",
+          "\"public\".\"erp_invoice_archive_lines\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"erp_invoice_archive_lines_archiveId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"erp_invoice_archive_lines\"\nADD CONSTRAINT \"erp_invoice_archive_lines_archiveId_fkey\"\nFOREIGN KEY (\"archiveId\")\nREFERENCES \"public\".\"erp_invoice_archive\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"erp_invoice_archive_lines_archiveId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_invoice_archive_lines_archiveId_fkey",
+          "public",
+          "\"public\".\"erp_invoice_archive_lines\""
+        ]
+      }
+    ]
+  }
+]

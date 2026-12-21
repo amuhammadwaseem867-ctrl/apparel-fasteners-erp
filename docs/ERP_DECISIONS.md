@@ -1832,3 +1832,29 @@ navigation.
   for stock (counts need inventory:adjust), sales:* for orders.
 - Live: run `npm run go-live` on the PC to add the tables; until then the
   moulding pages show an error and the zipper ERP works as before.
+
+## D-080 Invoice archive, Aug–Dec 2026 (2026-12-21)
+
+- Owner: "add all the invoices to the system", August to December, PIs
+  marked as PI. The owner did not choose whether they should change
+  customer balances; the khata imported from Excel already carries the
+  company's sales, so they are recorded as an ARCHIVE: Finance → Invoices
+  → Invoice archive (Aug–Dec). A record only: not ERP invoices, never in
+  customer balances, the khata, receivables or the ledger.
+- Tables erp_invoice_archive and erp_invoice_archive_lines (migration
+  20261221T0702_invoice_archive, additive). Each document keeps what is
+  written on it: number, type (sales tax invoice, non sales tax,
+  proforma, order sheet), date, currency, consignee details, PO, lines
+  (description, tape colour, finish, size, unit, quantity, rate, amount)
+  and the before-GST, GST and total figures. A customer is linked when
+  the name matches one; the name can be set or corrected on the list.
+- 183 documents (Aug_to_Nov_Invoices.zip: 144, Mid_Nov_to_Mid_Dec: 39),
+  1,021 lines; every document's lines add up to its own Total row.
+  Reading fixes, kept as notes on the document: dates 2026-12-08 on
+  ZIP-26-412 (12-Aug), 2026-06-18 on AF-26-1183 (18-Nov) and 12/02/2026 on
+  AF-26-1196 (2-Dec); item names missing on AF-26-1157 A (from 1157 B) and
+  AF-26-1202 (from 1205); size-breakdown rows without a price are not
+  billed lines; a charge with no quantity (courier on ZIP-26-400) is one
+  lot. Six documents have no customer name on them.
+- Printed in the AF7 layout with the document's own title; the archive
+  notes show on screen only.
