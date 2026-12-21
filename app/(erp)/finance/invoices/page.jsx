@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+
+import InvoiceTabs from "@/components/finance/InvoiceTabs";
 import { useState } from "react";
 
 import InventoryPager from "@/components/inventory/InventoryPager";
@@ -29,6 +31,8 @@ export default function InvoicesPage() {
           <Link className="inv-link-button inv-link-button--primary" href="/finance/invoices/new">New invoice</Link>
         </div>
       </header>
+
+      <InvoiceTabs active="erp" />
 
       <section className="inv-card">
         <div className="inv-toolbar">

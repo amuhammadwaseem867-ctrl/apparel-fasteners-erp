@@ -9,6 +9,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import InvoiceTabs from "@/components/finance/InvoiceTabs";
 import { apiRequest } from "@/lib/api/client";
 import useCurrentUser from "@/lib/auth/useCurrentUser";
 import useApiData, { toQuery } from "@/lib/inventory/useApiData";
@@ -44,10 +45,12 @@ export default function InvoiceArchivePage() {
       <header className="inv-header">
         <div>
           <p className="inv-header__eyebrow"><Link href="/finance/invoices">1. Invoices</Link></p>
-          <h1>Invoice archive</h1>
-          <p>Invoices, proformas and order sheets from before the ERP, as written on the documents. A record only: they do not change any customer balance or khata.</p>
+          <h1>Invoices before the ERP</h1>
+          <p>Invoices, proformas and order sheets of Aug–Dec 2026, as written on the documents. Their amounts are in each customer&apos;s khata, whose invoice lines open these documents (D-092).</p>
         </div>
       </header>
+
+      <InvoiceTabs active="before" />
 
       {data && (
         <section className="inv-kpis" aria-label="Totals">

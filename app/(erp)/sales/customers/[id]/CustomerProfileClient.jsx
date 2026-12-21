@@ -82,7 +82,7 @@ function Ledger({ customerId, version }) {
               {data.rows.map((row, index) => (
                 <tr key={`${row.kind}-${row.sourceId ?? index}`}>
                   <td data-label="Date">{day(row.date)}</td>
-                  <td data-label="Ref. no.">{row.kind === "INVOICE" ? <Link href={`/finance/invoices/${row.sourceId}`}>{row.reference}</Link> : row.kind === "RECEIPT" ? <Link href={`/print/receipts/${row.sourceId}`}>{row.reference}</Link> : row.reference || "—"}</td>
+                  <td data-label="Ref. no.">{row.kind === "INVOICE" ? <Link href={`/finance/invoices/${row.sourceId}`}>{row.reference}</Link> : row.kind === "RECEIPT" ? <Link href={`/print/receipts/${row.sourceId}`}>{row.reference}</Link> : row.documentId ? <Link href={`/print/invoice-archive/${row.documentId}`} title="Open the invoice">{row.reference}</Link> : row.reference || "—"}</td>
                   <td data-label="Particulars">{row.particulars}</td>
                   <td data-label="Debit" className="inv-num">{amount(row.debit)}</td>
                   <td data-label="Credit" className="inv-num">{amount(row.credit)}</td>

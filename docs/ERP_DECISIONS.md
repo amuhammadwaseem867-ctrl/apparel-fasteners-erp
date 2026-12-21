@@ -2024,3 +2024,31 @@ navigation.
   a second call reported "already up to date"), then the 183 archive
   documents loaded (90 linked to a customer by name). The one-time routes
   were removed and the token disabled. The code stays in git history.
+
+
+## D-092 Old khata matched to the invoices and linked to the archive (2026-12-21)
+
+- Owner: "ledger ko invoice ke according karo aur archive se nikal kar
+  system ka hissa banao" (Customer_Ledger_Local-2026-AF-PAK.xlsx against
+  the 183 archived documents of D-090). Answers: where the khata amount
+  differs from the document, the document's amount wins; of the documents
+  not in the khata only Lazianda's five sales tax invoices are added
+  (AF-26-1183, 1184, 1185, 1186, 1190); the documents show under Invoices
+  ("Before the ERP") and khata lines link to them. No ERP orders or
+  invoices are made for them.
+- Kept from the khata: order sheets (AF-26-1165, AF-26-1152, ZIP-26-399)
+  and the two lines whose document is another customer's (Blue Stich
+  AF-26-1177, Atailor Sons ALU-26-795). Designtex AF-26-1157 is two lines
+  (A and B). Lines with no amount take the document's total.
+- `syncKhata` (server/finance/khata-sync.ts) runs in one transaction per
+  listed customer: opening balance, old khata lines replaced, the
+  CustomerOpening journal entry re-made at the new balance (Dr receivable /
+  Cr owner's equity, as D-057), archived documents linked to the
+  customer. Customers not in the file, ERP invoices, receipts and credit
+  notes are not touched. A dry run returns the before/after report and
+  rolls back. Applied by a one-time token route, removed afterwards.
+- Archive fix: AF-26-1161, 1166, 1145, 1158 and 1196 were loaded with the
+  "amount without tax" column as the total; their totals are corrected,
+  and every archived document is PKR.
+- Customer ledger: an old khata line whose reference is an archived
+  document links to its print.

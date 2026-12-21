@@ -26,8 +26,10 @@ export async function ledgerItems(runner: Runner, customerIds: string[]) {
     union all
     select e."customerId"::text, 'OLD', e."entryDate", coalesce(e.reference, ''), e.description, e.debit::text, e.credit::text,
       lpad(e."lineNo"::text, 6, '0'), e.id::text, '',
-      concat_ws('|', coalesce(e."poNumber", ''), coalesce(e."dcNumber", ''), case when e."dateMissing" then 'undated' else '' end)
+      concat_ws('|', coalesce(e."poNumber", ''), coalesce(e."dcNumber", ''), case when e."dateMissing" then 'undated' else '' end, coalesce(a.id::text, ''))
     from erp_customer_ledger_entries e join ids on ids.id = e."customerId"
+    -- D-092: an old invoice line opens its archived document.
+    left join erp_invoice_archive a on a.number = e.reference
     union all
     select i."customerId"::text, 'INVOICE', i."invoiceDate", i."invoiceNumber",
       case when i."invoiceType" = 'NON_TAX' then 'Invoice' else 'Sales tax invoice' end, i."totalAmount"::text, '0',
@@ -50,9 +52,11 @@ export async function ledgerItems(runner: Runner, customerIds: string[]) {
   for (const row of result) {
     const kind = row.kind as LedgerKind;
     let particulars = row.particulars ?? "";
+    let documentId: string | null = null;
     if (kind === "CREDIT_NOTE" && row.extra) particulars += ` on ${row.extra}`;
     if (kind === "OLD") {
-      const [po, dc, undated] = String(row.extra ?? "").split("|");
+      const [po, dc, undated, archiveId] = String(row.extra ?? "").split("|");
+      documentId = archiveId || null;
       const notes = [po && `PO ${po}`, dc && `DC ${dc}`, undated && "date not in the sheet"].filter(Boolean);
       particulars = [particulars || (Number(row.debit) > 0 ? "Old invoice" : "Payment received"), ...notes].join(" · ");
     }
@@ -63,6 +67,7 @@ export async function ledgerItems(runner: Runner, customerIds: string[]) {
     const item: LedgerItem = {
       date: row.date!, kind, reference: row.reference ?? "", particulars,
       debit: cash(row.debit), credit: cash(row.credit), at: row.at ?? "", sourceId: row.sourceId,
+      ...(documentId ? { documentId } : {}),
     };
     const list = byCustomer.get(row.customerId!) ?? [];
     list.push(item);

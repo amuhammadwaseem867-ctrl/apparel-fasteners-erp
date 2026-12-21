@@ -152,6 +152,8 @@ export interface LedgerItem {
   credit: string;
   at: string;
   sourceId: string | null;
+  /* An old khata invoice line's archived document (D-092). */
+  documentId?: string | null;
 }
 
 const KIND_ORDER: Record<LedgerKind, number> = { OPENING: 0, OLD: 1, INVOICE: 2, CREDIT_NOTE: 3, RECEIPT: 4 };
