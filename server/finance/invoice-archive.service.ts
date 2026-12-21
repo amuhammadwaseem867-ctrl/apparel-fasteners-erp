@@ -1,5 +1,5 @@
 /*
- * Invoice archive (D-080): the company's invoices, proformas and order
+ * Invoice archive (D-090): the company's invoices, proformas and order
  * sheets from before the ERP, recorded as written so they can be found and
  * printed. A record only: never an ERP invoice, never in customer balances,
  * the khata or the ledger. A customer is linked when the name matches one.

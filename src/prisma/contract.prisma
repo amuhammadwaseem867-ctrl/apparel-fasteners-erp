@@ -2178,7 +2178,7 @@ model MouldingOrderLine {
 }
 
 
-// Invoice archive (D-080): the company's own invoices, proformas and order
+// Invoice archive (D-090): the company's own invoices, proformas and order
 // sheets from before the ERP (Aug-Dec 2026), recorded as written on the
 // documents so they can be found and printed. A record only: it is not an
 // ERP invoice and never touches customer balances, the khata or the ledger

@@ -60,6 +60,8 @@ export type GaugeRates = {
   aluminiumGramsPerMeter: number;
   topStopPerPc: number;
   pullerPerPc: number;
+  /* Sliders sold on their own (D-087): their buy price per piece; 0 leaves them not costed. */
+  sliderPerPc: number;
 };
 
 export type CostingRates = {
@@ -98,12 +100,12 @@ export const DEFAULT_COSTING_RATES: CostingRates = {
     {
       gauge: "4.5", marginCm: 3.5, rollMeters: 200, tapeMetersPerKg: 90, brassGramsPerMeter: 26.88, rollWeightKg: 7.6, brassKgPerRoll: 5.88,
       openEndGapCm: 4.5, tapePricePerKg: 487.5, dyeingPerMeter: 0, platingPerMeter: 0,
-      bottomStopPerPc: 2.65 * 0.273, pinBoxSetPerPc: 2.677, twoWayPinBoxSetPerPc: 2.0969, aluminiumChainPerMeter: 61, aluminiumGramsPerMeter: 8.54, topStopPerPc: 2.65 * 0.0943, pullerPerPc: 9,
+      bottomStopPerPc: 2.65 * 0.273, pinBoxSetPerPc: 2.677, twoWayPinBoxSetPerPc: 2.0969, aluminiumChainPerMeter: 61, aluminiumGramsPerMeter: 8.54, topStopPerPc: 2.65 * 0.0943, pullerPerPc: 9, sliderPerPc: 0,
     },
     {
       gauge: "5", marginCm: 4, rollMeters: 100, tapeMetersPerKg: 75, brassGramsPerMeter: 41.67, rollWeightKg: 5.5, brassKgPerRoll: 4.16,
       openEndGapCm: 4.5, tapePricePerKg: 244, dyeingPerMeter: 0, platingPerMeter: 0,
-      bottomStopPerPc: 1.041, pinBoxSetPerPc: 2.677, twoWayPinBoxSetPerPc: 2.0969, aluminiumChainPerMeter: 61, aluminiumGramsPerMeter: 13.24, topStopPerPc: 0.617, pullerPerPc: 31.4,
+      bottomStopPerPc: 1.041, pinBoxSetPerPc: 2.677, twoWayPinBoxSetPerPc: 2.0969, aluminiumChainPerMeter: 61, aluminiumGramsPerMeter: 13.24, topStopPerPc: 0.617, pullerPerPc: 31.4, sliderPerPc: 0,
     },
   ],
 };
@@ -282,8 +284,13 @@ export function costLine(line: CostingLineInput, rates: CostingRates): { line?: 
   const gauge = gaugeOf(line.productName);
   const skip = (reason: string) => ({ skipped: { lineNo: line.lineNo, productName: line.productName, reason } });
   const part = partOf(line.productName);
-  // Loose sliders (SS, logo, DA, man sliders) differ too much from the puller rate: no buy price to cost them.
-  if (part === "Slider") return skip("Sliders sold alone: no slider buy price in Costing rates, so not costed.");
+  // Loose sliders (SS, logo, DA, man sliders) differ too much from the puller rate: they are costed at their
+  // own buy price, "Slider sold alone per pc" (D-087); until that is set they stay not costed.
+  if (part === "Slider") {
+    const sliderRate = gauge ? rates.gauges.find((item) => item.gauge === gauge)?.sliderPerPc ?? 0 : 0;
+    if (!gauge) return skip("Slider sold alone with no gauge (#4.5, #5 ...) in the name: no slider price to cost it.");
+    if (!(sliderRate > 0)) return skip(`Slider sold alone: set "Slider sold alone per pc" for #${gauge} in Costing rates to cost it.`);
+  }
   if (part) return costPart(line, part, gauge, rates, skip);
   if (!gauge) return skip("No zipper gauge (#4.5, #5 ...) in the item name.");
   if (!/zip|chain/i.test(line.productName)) return skip("Not a zipper, chain roll, tape, slider or pin.");
@@ -377,7 +384,7 @@ export function costSection(lines: CostedLine[], rates: CostingRates): CostSecti
     const items = [end === "Tape"
       ? item("tape", "Tape", "Kg", tapeKg, 0, g.tapePricePerKg, pieces)
       : end === "Slider"
-        ? item("puller", "Puller / slider", "Pcs", pieces, 0, g.pullerPerPc, pieces)
+        ? item("slider", "Slider (sold alone)", "Pcs", pieces, 0, g.sliderPerPc ?? 0, pieces)
         : item(twoWay ? "two-way-pin-box" : "pin-box", twoWay ? "Two-way pin box set" : "Pin box set", "Pcs", pieces, 0, twoWay ? g.twoWayPinBoxSetPerPc : g.pinBoxSetPerPc, pieces)];
     const totalExpense = sum(items, (row) => row.expense);
     return {

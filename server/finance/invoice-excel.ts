@@ -6,6 +6,7 @@
 
 import ExcelJS from "exceljs";
 
+import { invoiceBank } from "../../config/company.js";
 import { getSetting } from "../settings/settings.service";
 import { getInvoice } from "./finance.service";
 
@@ -31,7 +32,6 @@ export async function invoiceWorkbook(id: string) {
   if (company.address) sheet.addRow([String(company.address)]);
   const contact = [company.phone && `Tel: ${company.phone}`, company.email, company.website].filter(Boolean).join("  ·  ");
   if (contact) sheet.addRow([contact]);
-  if (company.taxRegistration) sheet.addRow([`NTN #: ${company.taxRegistration}`]);
   sheet.addRow([]);
   const title = sheet.addRow([TYPE_TITLE[invoice.invoiceType] ?? "INVOICE"]);
   title.font = { bold: true, size: 13 };
@@ -42,6 +42,7 @@ export async function invoiceWorkbook(id: string) {
     ["Invoice no.", invoice.invoiceNumber],
     ["Invoice date", invoice.invoiceDate],
     ["Due date", invoice.dueDate],
+    ["NTN #", company.taxRegistration ? String(company.taxRegistration) : null],
     ["Customer", invoice.customerName],
     ["Address", invoice.customerAddress],
     ["Contact #", invoice.customerPhone],
@@ -103,7 +104,8 @@ export async function invoiceWorkbook(id: string) {
     sheet.addRow([]);
     sheet.addRow(["", `Notes: ${invoice.notes}`]);
   }
-  const bank: [string, unknown][] = [["Bank name", company.bankName], ["Account title", company.accountName], ["Account no.", company.accountNumber], ["IBAN", company.iban], ["Bank code", company.bankCode], ["Branch code", company.branchCode], ["Branch / address", company.bankBranch]];
+  const account = invoiceBank(company, invoice.invoiceType);
+  const bank: [string, unknown][] = [["Bank name", account.bankName], ["Account title", account.accountName], ["Account no.", account.accountNumber], ["IBAN", account.iban], ["Bank code", account.bankCode], ["Branch code", account.branchCode], ["Branch / address", account.bankBranch]];
   if (bank.some(([, value]) => value)) {
     sheet.addRow([]);
     sheet.addRow(["", "Bank details"]).font = bold;

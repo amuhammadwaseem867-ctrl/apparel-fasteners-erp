@@ -7,7 +7,7 @@
  */
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { apiRequest } from "@/lib/api/client";
 import useCurrentUser from "@/lib/auth/useCurrentUser";
@@ -17,16 +17,41 @@ import "@/components/inventory/InventoryWorkspace.css";
 
 const n = (value, digits = 2) => Number(value ?? 0).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const day = (value) => (value ? new Date(`${String(value).slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "");
+const monthLabel = (month) => new Date(`${month}-01T00:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+/* The first and last day of a month (YYYY-MM). */
+const monthRange = (month) => {
+  const [year, number] = month.split("-").map(Number);
+  const last = new Date(Date.UTC(year, number, 0)).getUTCDate();
+  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}` };
+};
+/* The month the From/To range covers exactly, if it is one whole month. */
+const wholeMonth = ({ from, to }) => {
+  if (!from || from.slice(8) !== "01") return "";
+  const month = from.slice(0, 7);
+  return monthRange(month).to === to ? month : "";
+};
 const margin = (row) => (Number(row.revenue) > 0 ? `${n((Number(row.profit) / Number(row.revenue)) * 100, 1)}%` : "—");
 
 export default function CostingHistoryPage() {
   const { can } = useCurrentUser();
   const [filters, setFilters] = useState({ search: "", source: "", from: "", to: "", page: 1 });
+  // The search is sent once typing pauses, not on every letter (D-080).
+  const [searchText, setSearchText] = useState("");
+  useEffect(() => {
+    const value = searchText.trim().slice(0, 120);
+    const timer = setTimeout(() => setFilters((current) => (current.search === value ? current : { ...current, search: value, page: 1 })), 400);
+    return () => clearTimeout(timer);
+  }, [searchText]);
   const [message, setMessage] = useState("");
   const [recalculating, setRecalculating] = useState(false);
   const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== "" && value !== null).map(([key, value]) => [key, String(value)]));
   const list = useApiData(`/api/costing/records?${query}`);
   const set = (key) => (event) => setFilters((current) => ({ ...current, [key]: event.target.value, page: 1 }));
+  const month = wholeMonth(filters);
+  const setMonth = (event) => {
+    const value = event.target.value;
+    setFilters((current) => ({ ...current, ...(value ? monthRange(value) : { from: "", to: "" }), page: 1 }));
+  };
 
   async function remove(row) {
     if (!window.confirm(`Delete ${row.recordNumber}? Only this saved quick costing goes.`)) return;
@@ -39,31 +64,61 @@ export default function CostingHistoryPage() {
     }
   }
 
-  /* Re-costs every saved invoice costing with the current Costing rates, a batch at a time. */
+  /*
+   * Re-costs the saved invoice costings in the From/To range (all of them when
+   * no dates are set), each with the rates of its own month, a batch at a time.
+   * A costing that cannot be read is listed and skipped; the rest carry on.
+   */
   async function recalculate() {
-    if (!window.confirm("Recalculate every invoice costing with the current Costing rates? Numbers, dates and customers stay; costs and profit are updated.")) return;
+    const { from, to } = filters;
+    const scope = month ? `of ${monthLabel(month)}` : from || to ? `from ${from ? day(from) : "the start"} to ${to ? day(to) : "today"}` : "(all dates)";
+    if (!window.confirm(`Recalculate the invoice costings ${scope}? Each uses its own month's Costing rates (or the general rates). Numbers, dates and customers stay; costs and profit are updated.`)) return;
     setRecalculating(true);
     setMessage("Recalculating… starting");
+    const failed = [];
+    let updated = 0;
     try {
       let offset = 0;
       for (;;) {
         // A batch that takes over 90 seconds is stopped and reported, never left hanging.
         const response = await apiRequest("/api/costing/records/recalculate", {
-          method: "POST", body: JSON.stringify({ offset, limit: 10 }), signal: AbortSignal.timeout(90000),
+          method: "POST", body: JSON.stringify({ offset, limit: 10, from, to }), signal: AbortSignal.timeout(90000),
         }).catch((cause) => {
           throw cause?.name === "TimeoutError" ? new Error(`no answer from the server after 90 seconds at ${offset}`) : cause;
         });
         const step = response.data ?? response;
+        updated += step.recalculated ?? 0;
+        failed.push(...(step.failed ?? []));
         offset = step.next;
         setMessage(`Recalculating… ${Math.min(offset, step.total)} of ${step.total}`);
         if (step.done) break;
       }
-      setMessage("All invoice costings recalculated with the current rates.");
+      setMessage(failed.length
+        ? `${updated} invoice costings recalculated. ${failed.length} skipped (could not be read): ${failed.map((row) => `${row.recordNumber}${row.reference ? ` (${row.reference})` : ""}: ${row.reason}`).join("; ")}`
+        : `${updated} invoice costings ${scope} recalculated.`);
       list.reload();
     } catch (cause) {
       setMessage(`Stopped: ${cause.message}. Press Recalculate again to finish; it is safe to repeat.`);
     } finally {
       setRecalculating(false);
+    }
+  }
+
+  /* The date of a costing (D-083); an invoice costing moved into another month is costed with that month's rates. */
+  const [editingDate, setEditingDate] = useState(null);
+  async function saveDate(row, value) {
+    if (!value || value === String(row.documentDate).slice(0, 10)) {
+      setEditingDate(null);
+      return;
+    }
+    try {
+      await apiRequest(`/api/costing/records/${row.id}`, { method: "PATCH", body: JSON.stringify({ documentDate: value }) });
+      const movedMonth = value.slice(0, 7) !== String(row.documentDate).slice(0, 7);
+      setMessage(`${row.recordNumber}: date set to ${day(value)}.${movedMonth && row.source === "INVOICE" ? " Costed again with that month's rates." : ""}`);
+      setEditingDate(null);
+      list.reload();
+    } catch (cause) {
+      setMessage(cause.message);
     }
   }
 
@@ -89,7 +144,7 @@ export default function CostingHistoryPage() {
           <p>Every saved costing, from quick costing or an invoice. Print any of them again; no order or invoice is made.</p>
         </div>
         <div className="inv-header__actions">
-          {can("sales:update") && <button type="button" className="inv-link-button" disabled={recalculating} onClick={recalculate}>{recalculating ? "Recalculating…" : "Recalculate with current rates"}</button>}
+          {can("sales:update") && <button type="button" className="inv-link-button" disabled={recalculating} onClick={recalculate}>{recalculating ? "Recalculating…" : month ? `Recalculate ${monthLabel(month)}` : filters.from || filters.to ? "Recalculate these dates" : "Recalculate with current rates"}</button>}
           <a className="inv-link-button" href={`/api/costing/records/excel?${new URLSearchParams(Object.entries(filters).filter(([key, value]) => key !== "page" && value !== "").map(([key, value]) => [key, String(value)]))}`} download title="Every costing in this list (all pages), with its cost items">Download Excel</a>
           <Link className="inv-link-button" href="/sales/costing-rates">Costing rates</Link>
           <Link className="inv-link-button inv-link-button--primary" href="/sales/quick-costing">New quick costing</Link>
@@ -107,14 +162,15 @@ export default function CostingHistoryPage() {
 
       <section className="inv-card">
         <div className="inv-dialog__grid" style={{ padding: 16 }}>
-          <div className="inv-field"><label htmlFor="ch-search">Search</label><input id="ch-search" placeholder="Customer, invoice or costing no." value={filters.search} onChange={set("search")} /></div>
+          <div className="inv-field"><label htmlFor="ch-search">Search</label><input id="ch-search" placeholder="Customer, invoice or costing no." maxLength={120} value={searchText} onChange={(event) => setSearchText(event.target.value)} /></div>
           <div className="inv-field"><label htmlFor="ch-source">Type</label>
             <select id="ch-source" value={filters.source} onChange={set("source")}><option value="">All</option><option value="INVOICE">From invoices</option><option value="QUICK">Quick costing</option></select>
           </div>
+          <div className="inv-field"><label htmlFor="ch-month">Month</label><input id="ch-month" type="month" value={month} onChange={setMonth} /></div>
           <div className="inv-field"><label htmlFor="ch-from">From</label><input id="ch-from" type="date" value={filters.from} onChange={set("from")} /></div>
           <div className="inv-field"><label htmlFor="ch-to">To</label><input id="ch-to" type="date" value={filters.to} onChange={set("to")} /></div>
         </div>
-        {message && <p className="inv-state" role="status">{message}</p>}
+        {message && <p className={`inv-state ${recalculating ? "" : "inv-state--note"}`} role="status">{message}</p>}
         {list.error ? <p className="inv-state inv-state--error" role="alert">{list.error}</p>
           : !data ? <p className="inv-state" role="status">Loading costings…</p>
             : data.records.length === 0 ? <p className="inv-state">No costings yet. Save one from Quick costing.</p>
@@ -126,14 +182,26 @@ export default function CostingHistoryPage() {
                       {data.records.map((row) => (
                         <tr key={row.id}>
                           <td data-label="Costing no."><Link href={`/print/costing/records/${row.id}`}>{row.recordNumber}</Link></td>
-                          <td data-label="Date">{day(row.documentDate)}</td>
+                          <td data-label="Date">
+                            {editingDate?.id === row.id ? (
+                              <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+                                <input type="date" aria-label={`Date of ${row.recordNumber}`} value={editingDate.value} autoFocus
+                                  onChange={(event) => setEditingDate({ id: row.id, value: event.target.value })}
+                                  onKeyDown={(event) => { if (event.key === "Enter") saveDate(row, editingDate.value); if (event.key === "Escape") setEditingDate(null); }} />
+                                <button type="button" className="inv-link-button" onClick={() => saveDate(row, editingDate.value)}>Save</button>
+                                <button type="button" className="inv-link-button" onClick={() => setEditingDate(null)}>Cancel</button>
+                              </span>
+                            ) : (
+                              <>{day(row.documentDate)}{can("sales:update") && <> <button type="button" className="inv-link-button" onClick={() => setEditingDate({ id: row.id, value: String(row.documentDate).slice(0, 10) })}>Edit</button></>}</>
+                            )}
+                          </td>
                           <td data-label="Type">{row.source === "INVOICE" ? "Invoice" : "Quick"}</td>
                           <td data-label="Reference">{row.reference || "—"}</td>
                           <td data-label="Customer">{row.customerName || <span title="No customer name on the invoice">—</span>}{can("sales:update") && <> <button type="button" className="inv-link-button" onClick={() => editCustomer(row)}>{row.customerName ? "Edit" : "Add"}</button></>}</td>
                           <td data-label="Pieces" className="inv-num">{n(row.pieces, 0)}</td>
                           <td data-label="Value" className="inv-num">{n(row.revenue)}{Number(row.notCostedRevenue) > 0 ? <small title="Lines not costed (tape, sliders…)"> +{n(row.notCostedRevenue)}</small> : null}</td>
                           <td data-label="Material cost" className="inv-num">{n(row.materialCost)}</td>
-                          <td data-label="Profit" className="inv-num">{Number(row.revenue) > 0 ? <span style={Number(row.profit) < 0 ? { color: "#b42318" } : undefined}>{n(row.profit)}</span> : <small title="Order sheet or prices in dollars: no PKR value">no prices</small>}</td>
+                          <td data-label="Profit" className="inv-num">{Number(row.revenue) > 0 ? <span style={Number(row.profit) < 0 ? { color: "#b42318" } : undefined}>{n(row.profit)}</span> : <small title="Order sheet or no prices on the invoice: no value">no prices</small>}</td>
                           <td data-label="Margin" className="inv-num">{margin(row)}</td>
                           <td>
                             <Link className="inv-link-button" href={`/print/costing/records/${row.id}`}>Print</Link>

@@ -16,8 +16,11 @@ const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 const COMPANY_GROUPS = [
   ["Company", [["name", "Trading name *"], ["legalName", "Legal name"], ["address", "Address"], ["phone", "Phone"], ["email", "Email"], ["website", "Website"], ["taxRegistration", "Tax registration (NTN / STRN)"]]],
   ["Bank / payment details (sales tax invoice)", [["bankName", "Bank name"], ["accountName", "Account name"], ["accountNumber", "Account no."], ["iban", "IBAN"], ["bankCode", "Bank code"], ["branchCode", "Branch code"], ["bankBranch", "Branch / address"]]],
+  ["Bank / payment details (non sales tax invoice)", [["ntBankName", "Bank name"], ["ntAccountName", "Account name"], ["ntAccountNumber", "Account no."], ["ntIban", "IBAN"], ["ntBankCode", "Bank code"], ["ntBranchCode", "Branch code"], ["ntBankBranch", "Branch / address"]], "Printed on non sales tax invoices. Left empty, the sales tax account above is printed."],
   ["Commercial terms and shipment (defaults on the invoice)", [["productionTime", "Production time"], ["paymentTerms", "Payment terms"], ["shipmentTerms", "Shipment terms"], ["shipmentMode", "Shipment mode"], ["portOfLoading", "Port of loading"], ["countryOfOrigin", "Country of origin"], ["hsCode", "HS code"]]],
 ];
+const MAX_LENGTH = { address: 300, taxRegistration: 60, accountNumber: 60, iban: 60, bankCode: 30, branchCode: 30, accountName: 160, bankBranch: 200 };
+const maxLengthOf = (key) => MAX_LENGTH[key] ?? MAX_LENGTH[key.startsWith("nt") ? `${key[2].toLowerCase()}${key.slice(3)}` : key] ?? 120;
 const COMPANY_FIELDS = COMPANY_GROUPS.flatMap(([, fields]) => fields);
 
 function CompanyForm({ value, editable, onSaved }) {
@@ -42,12 +45,13 @@ function CompanyForm({ value, editable, onSaved }) {
 
   return (
     <form className="inv-dialog" onSubmit={submit}>
-      {COMPANY_GROUPS.map(([title, fields]) => (
+      {COMPANY_GROUPS.map(([title, fields, hint]) => (
         <fieldset key={title} className="settings-group">
           <legend>{title}</legend>
+          {hint && <p className="inv-field__hint">{hint}</p>}
           <div className="inv-dialog__grid">
             {fields.map(([key, label]) => (
-              <div className="inv-field" key={key}><label htmlFor={`co-${key}`}>{label}</label><input id={`co-${key}`} type={key === "email" ? "email" : "text"} required={key === "name"} disabled={!editable} maxLength={key === "address" ? 300 : key === "taxRegistration" || key === "accountNumber" || key === "iban" ? 60 : key === "bankCode" || key === "branchCode" ? 30 : 120} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} /></div>
+              <div className="inv-field" key={key}><label htmlFor={`co-${key}`}>{label}</label><input id={`co-${key}`} type={key === "email" ? "email" : "text"} required={key === "name"} disabled={!editable} maxLength={maxLengthOf(key)} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} /></div>
             ))}
           </div>
         </fieldset>

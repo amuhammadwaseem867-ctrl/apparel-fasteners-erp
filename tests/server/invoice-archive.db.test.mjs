@@ -1,5 +1,5 @@
 /*
- * D-080: the invoice archive records old documents as written; importing
+ * D-090: the invoice archive records old documents as written; importing
  * again replaces a document by number; a customer is linked by name; it
  * never creates ERP invoices, orders, receipts or khata lines.
  */

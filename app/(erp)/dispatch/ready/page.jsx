@@ -48,7 +48,7 @@ export default function ReadyForDeliveryPage() {
               {salesOrderId ? (
                 <Button variant="primary" onClick={() => setShipFor(salesOrderId)}>Create shipment</Button>
               ) : (
-                <small>Ship stock items from a sales order&apos;s shipment as loose stock.</small>
+                <small>Made to stock: not tied to an order, so not shipped from here.</small>
               )}
             </div>
             <div className="inv-table-wrap">

@@ -34,7 +34,7 @@ export default function CreditNotePrintClient({ id }) {
         <header className="print-doc__header">
           <div>
             <strong className="print-doc__company">{COMPANY.legalName || COMPANY.name}</strong>
-            {[COMPANY.address, COMPANY.phone, COMPANY.taxRegistration && `Tax reg. ${COMPANY.taxRegistration}`].filter(Boolean).map((line) => <span key={line}>{line}</span>)}
+            {[COMPANY.address, COMPANY.phone].filter(Boolean).map((line) => <span key={line}>{line}</span>)}
           </div>
           <div className="print-doc__title">
             <h1>Credit Note</h1>

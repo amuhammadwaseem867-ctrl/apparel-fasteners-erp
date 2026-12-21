@@ -1,6 +1,6 @@
 "use client";
 
-/* An archived invoice / proforma / order sheet (D-080), printed in the AF7 layout as it was written. */
+/* An archived invoice / proforma / order sheet (D-090), printed in the AF7 layout as it was written. */
 
 import Link from "next/link";
 
@@ -30,7 +30,8 @@ export default function ArchivedInvoicePrintClient({ id }) {
         <Link href="/finance/invoice-archive">Back to the archive</Link>
         <button type="button" onClick={() => window.print()}>Print</button>
       </nav>
-      <Af7Page company={company} title={TITLES[doc.kind] ?? "INVOICE"} longTitle={doc.kind === "NON_TAX"} subtitle={<Af7Fields rows={[["Invoice no.", doc.number], ["Dated", day(doc.documentDate)]]} />}>
+      {/* Like the ERP invoices (D-085, D-086): one page; the header shows the number, the date is in the details. */}
+      <Af7Page company={company} title={TITLES[doc.kind] ?? "INVOICE"} longTitle={doc.kind === "NON_TAX"} onePage subtitle={<Af7Fields rows={[["Invoice no.", doc.number]]} />}>
         <div className="af7__two">
           <Af7Section title="Consignee">
             <Af7Fields rows={[
@@ -39,7 +40,7 @@ export default function ArchivedInvoicePrintClient({ id }) {
             ]} />
           </Af7Section>
           <Af7Section title="Document details">
-            <Af7Fields rows={[["Number", doc.number], ["Date", day(doc.documentDate)], ["Currency", doc.currency], ["NTN #", doc.kind === "SALES_TAX" ? company.taxRegistration : ""]]} />
+            <Af7Fields rows={[["Date", day(doc.documentDate)], ["Currency", doc.currency], ...(doc.kind === "SALES_TAX" ? [["NTN #", company.taxRegistration]] : [])]} />
           </Af7Section>
         </div>
 

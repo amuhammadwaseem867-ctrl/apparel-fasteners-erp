@@ -1833,7 +1833,153 @@ navigation.
 - Live: run `npm run go-live` on the PC to add the tables; until then the
   moulding pages show an error and the zipper ERP works as before.
 
-## D-080 Invoice archive, Aug–Dec 2026 (2026-12-21)
+## D-080 Costing rates by month; recalculation never stops on one costing (2026-12-17)
+
+- Owner: recalculating in Costing history was breaking; and rates should
+  be settable for a month.
+- Cause: recalculation re-checked every saved costing with the strict
+  import rules, so one costing with data outside them (a note over 300
+  characters, a quantity saved as text, an empty line — e.g. the D-078
+  costings) failed the whole run with "An unexpected error occurred".
+  Saved costings are now read forgivingly (text numbers, long notes and
+  empty lines accepted); a costing that still cannot be read is listed as
+  skipped and the rest carry on.
+- Costing rates: "Rates for" General (all months) or One month (YYYY-MM),
+  kept as "costing.rates.YYYY-MM". A costing dated in a month with its
+  own rates uses them (quick costing, invoice costing, order costing,
+  recalculation); other months use the general rates. A month's own rates
+  can be removed again.
+- Costing history: a Month filter (sets From/To to that month).
+  Recalculate works on the From/To range shown (all dates when empty),
+  each costing with its own month's rates.
+
+## D-081 Separate bank account for non sales tax invoices (2026-12-17)
+
+- Owner: the sales tax invoices and the non sales tax invoices are paid
+  into different accounts.
+- Settings → Company profile has a second group, "Bank / payment details
+  (non sales tax invoice)" (bank name, account name, account no., IBAN,
+  bank code, branch code, branch / address).
+- Non sales tax invoices (printed invoice, moulding invoice, invoice
+  Excel) print that account; sales tax invoices keep the first one.
+  While the non sales tax group is empty, non sales tax invoices print
+  the sales tax account as before. The two are never mixed field by field.
+
+## D-082 Stock-out receipt on the order sheet, with tick boxes (2026-12-17)
+
+- Owner: add the costing's "Stock-out receipt · inventory issued to
+  production" table under the order sheet, with a check box at the end of
+  every row.
+- The printed order sheet (section 2) lists the material the store issues
+  for the order (tape, brass, bottom stops, pin boxes, sliders, top stops
+  …), worked out from the order's costing with the current rates; item
+  code, rack location and remarks are left blank to fill in by hand.
+- Each row ends in an "Issued" box: tick it on screen before printing, or
+  leave it empty to tick by hand. Ticks are not saved.
+- If the costing cannot be worked out (e.g. no gauge in the item names),
+  the order sheet prints as before, without the table. The costing
+  document keeps its own stock-out receipt without boxes.
+
+## D-083 Costing date editable in Costing history (2026-12-17)
+
+- Owner: the date of a saved costing can be changed.
+- Costing history: "Edit" beside each date (sales:update) opens a date
+  box; Save or Enter keeps it, Cancel or Esc leaves it. The printout,
+  Excel and month filters follow the new date; the change is audited
+  with the old date.
+- An invoice costing moved into another month is costed again with that
+  month's rates (D-080). A quick costing keeps its numbers.
+
+## D-084 Customer PO no. on the order sheet (2026-12-18)
+
+- Owner: show the PO number on the order sheet.
+- The printed order sheet's header now reads Invoice no., PO no. (the
+  order's customer PO; "—" when none), Dated, Delivery date. It still
+  shows no customer name and no prices.
+
+## D-085 Order sheet always prints on one page (2026-12-19)
+
+- Owner: the order sheet must print on a single page, never spill onto a
+  second.
+- Af7Page takes `onePage`; the order sheet uses it. In print its rows are
+  a little tighter, and OnePageFit measures the sheet as printed and, when
+  it is taller than an A4 page, scales the whole sheet down (CSS zoom) just
+  enough to fit, with a little spare room that grows as the scale shrinks
+  (Chrome rounds lines and borders up when printing small). Measured again
+  when the costing arrives and right before printing.
+- A sheet that fits keeps its full height (band at the foot); a shrunk one
+  ends after its signatures. Checked by printing 3 to 80 order lines with
+  the full stock-out receipt: always 1 page; very long orders print small.
+
+## D-086 Invoice headers: no repeated NTN / STRN or date (2026-12-19)
+
+- Owner: what the invoice already shows below should not be repeated in
+  the header; NTN / STRN is in the invoice details, remove it from the top.
+- Sales tax, non sales tax and injection moulding invoices no longer print
+  the company's "NTN / STRN" under the address in the header. The sales tax
+  invoice keeps it as "NTN #" in Invoice details.
+- The sales tax and moulding invoices' header shows only the invoice no.;
+  the date is in Invoice details. The non sales tax invoice, which has no
+  details block, keeps INV # and Dated in its header.
+- Other AF7 documents (gate pass, packing list, order sheet …) keep the
+  NTN / STRN line.
+
+### D-085 / D-086 follow-up (2026-12-19)
+
+- Invoices (sales tax, non sales tax, injection moulding) also print on one
+  page (`onePage`): a 2-line sales tax invoice had its bank details pushed
+  to a second page.
+- OnePageFit now lays the page out exactly as print does (the zoom, the
+  printed width divided by the zoom), measures 4% narrower than printed so
+  a line that only just fits on screen wraps in the measure too, and reads
+  the browser's zoom reporting from a probe. Checked by printing order
+  sheets of 3–80 lines and invoices of 2–30 lines: always one page, filled
+  to about 86–93% of it.
+- Invoice details "NTN #" shows the company NTN from Settings when the
+  invoice has none of its own (it never had one, so with the header line
+  gone it printed blank).
+
+## D-087 Every invoice is PKR; sliders sold alone get a buy price (2026-12-19)
+
+- Owner: "nothing is in dollars, treat them as PKR". The one sheet read as
+  dollars (AF-26-1145, Agility) only had "Unit Price (USD)" in its heading
+  (Rs 220 a zipper, 18% GST). Invoice costings now always take the amounts
+  as PKR; recalculation drops the old "Prices are in US dollars" note, so
+  AF-26-1145 gets its Rs 217,360 value back. (AF-26-1196 saved no amounts:
+  it stays "no prices".)
+- Costing rates, per gauge: "Slider sold alone per pc (buy price)". Loose
+  SS / logo / DA / man sliders are costed at it; while it is 0 they stay
+  not costed, as before (D-066). Checked against the Aug–Nov invoices:
+  ZIP-26-498, 501, 462, 405, 400, 430, AF-26-1147, 1142 are slider-only.
+- Plating jobs on the customer's chain stay as the owner set them
+  (2026-11-23): plating is not charged until "Plating per meter" is set,
+  so they show their full value as profit.
+
+## D-088 New shipment: shortfall instead of loose stock (2026-12-19)
+
+- Owner: take the "Loose stock to ship" concept out of the shipment and put
+  the shortfall there instead.
+- The New shipment window ships confirmed packing lists only: no loose
+  quantities and no "Ship from (loose items)" location (packed lists leave
+  from where they are kept). Unpacked goods are packed first.
+- Each item shows its Shortfall: Remaining less what the chosen packing
+  lists ship now, with what is already noted (open shortfalls). With a
+  reason chosen (Production short, Material short, QC rejected, Customer
+  request, Other) the shortfall beyond what is noted is recorded on the
+  order when the draft is created ("Left after this shipment"); "Don't note"
+  only shows it. A later delivery of the item settles it (D-050/D-051).
+- Noting needs sales:update; if it fails the shipment still stands and the
+  window says which items were not noted. The server still accepts loose
+  lines (old drafts, API); only the window no longer offers them.
+
+## D-089 Gate pass: one heading per type, driver details printed; no NTN under the address (2026-12-19)
+
+- **Gate pass print:** an inward pass prints "INWARD GATE PASS", an outward pass "OUTWARD GATE PASS" with returnable / non-returnable underneath. The old "INWARD / OUTWARD" heading with two ticks is gone. Party label reads "Received from" (inward) or "Sent to" (outward). Inward signatures are Prepared by / Received by (store) / Authorized / Delivered by (driver).
+- **Driver details:** Document information now shows Vehicle number, Driver / carrier and, for a pass made from a shipment, the shipment's driver phone and transporter. The pass's own entry wins over the shipment's. The form field is now "Driver name & phone" (no new column, so no migration).
+- **List:** the type filter adds "Inward only" and "Outward (both)"; each row shows an IN/OUT badge and the driver under the vehicle.
+- **NTN / STRN:** no longer printed under the company address on any document (Af7Page default, purchase order, credit note, invoice Excel header). Invoices keep "NTN #" in their details; the Excel puts it in the field list.
+
+## D-090 Invoice archive, Aug–Dec 2026 (2026-12-21)
 
 - Owner: "add all the invoices to the system", August to December, PIs
   marked as PI. The owner did not choose whether they should change
@@ -1858,3 +2004,4 @@ navigation.
   lot. Six documents have no customer name on them.
 - Printed in the AF7 layout with the document's own title; the archive
   notes show on screen only.
+

@@ -4,26 +4,34 @@ import { useState } from "react";
 
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
-import LocationInput from "@/components/inventory/LocationInput";
 import { apiRequest } from "@/lib/api/client";
 import useApiData from "@/lib/inventory/useApiData";
+
+const SHORTFALL_REASONS = [
+  ["PRODUCTION_SHORT", "Production short"],
+  ["MATERIAL_SHORT", "Material short"],
+  ["QC_REJECTED", "QC rejected"],
+  ["CUSTOMER_REQUEST", "Customer request"],
+  ["OTHER", "Other"],
+];
 
 function newKey() {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 /*
- * Creates a DRAFT shipment for one approved sales order: confirmed packing
- * lists and/or loose finished-goods stock. The server refuses any item
- * that would ship past its ordered quantity; dispatching (on the shipment)
- * posts the stock out.
+ * Creates a DRAFT shipment for one approved sales order from its confirmed
+ * packing lists. The server refuses any item that would ship past its
+ * ordered quantity; dispatching (on the shipment) posts the stock out.
+ * D-088: no loose stock here. Each item shows its shortfall, what is still
+ * left after this shipment; with a reason chosen it is noted on the order
+ * (a later delivery of the item settles it).
  */
 export default function ShipmentDialog({ initialSalesOrderId = "", onClose, onCreated }) {
   const [salesOrderId, setSalesOrderId] = useState(initialSalesOrderId);
   const [selected, setSelected] = useState([]);
   const [quantities, setQuantities] = useState({});
-  const [loose, setLoose] = useState({});
-  const [chosen, setChosen] = useState({ locationId: "", locationText: undefined });
+  const [reasons, setReasons] = useState({});
   const [transport, setTransport] = useState({ vehicleNumber: "", driverName: "", driverPhone: "", transporter: "", trackingReference: "", deliveryAddress: "", notes: "" });
   const [key] = useState(newKey);
   const [saving, setSaving] = useState(false);
@@ -31,13 +39,8 @@ export default function ShipmentDialog({ initialSalesOrderId = "", onClose, onCr
 
   const orders = useApiData("/api/sales/orders?status=APPROVED&pageSize=100");
   const fulfilment = useApiData(salesOrderId ? `/api/dispatch/sales-orders/${salesOrderId}` : null);
-  const locations = useApiData("/api/inventory/locations?status=ACTIVE");
+  const openShortfalls = useApiData(salesOrderId ? `/api/shortfalls?salesOrderId=${salesOrderId}&status=OPEN&pageSize=100` : null);
   const data = fulfilment.data;
-  const firstList = data?.readyPackingLists.find((list) => selected.includes(list.id));
-  // Packed goods sit at their packing location; default the ship-from there.
-  const typed = chosen.locationText !== undefined;
-  const locationId = typed ? chosen.locationId : firstList?.locationId || "";
-  const locationName = typed && !chosen.locationId ? chosen.locationText.trim() : "";
 
   const readyLines = selected.map((packingListId) => {
     const list = data?.readyPackingLists.find((row) => row.id === packingListId);
@@ -46,8 +49,14 @@ export default function ShipmentDialog({ initialSalesOrderId = "", onClose, onCr
     const outstanding = Number(list?.outstandingQuantity ?? 0);
     return { packingListId, quantity: Number(quantity), outstanding, valid: Number(quantity) > 0 && Number(quantity) <= outstanding };
   });
-  const looseLines = Object.entries(loose).filter(([, quantity]) => Number(quantity) > 0);
-  const ready = salesOrderId && (readyLines.some((line) => line.valid) || looseLines.length > 0);
+  const ready = salesOrderId && readyLines.some((line) => line.valid);
+  // Per item: what this shipment takes, what is left after it, and what is already noted as short.
+  const shipping = (productId) => readyLines.filter((line) => line.valid && data?.readyPackingLists.find((list) => list.id === line.packingListId)?.productId === productId)
+    .reduce((total, line) => total + line.quantity, 0);
+  const shortfallOf = (item) => Math.max(0, Number(item.remaining) - shipping(item.productId));
+  const notedShort = (productId) => (openShortfalls.data?.shortfalls ?? openShortfalls.data?.items ?? [])
+    .filter((row) => row.productId === productId)
+    .reduce((total, row) => total + Number(row.quantity) - Number(row.resolvedQuantity ?? 0), 0);
   const setField = (field) => (event) => setTransport((current) => ({ ...current, [field]: event.target.value }));
 
   async function submit(event) {
@@ -61,14 +70,26 @@ export default function ShipmentDialog({ initialSalesOrderId = "", onClose, onCr
         body: JSON.stringify({
           idempotencyKey: key,
           salesOrderId,
-          ...(locationId ? { locationId } : locationName ? { locationName } : {}),
           ...transport,
-          lines: [
-            ...readyLines.filter((line) => line.valid).map((line) => ({ packingListId: line.packingListId, quantity: line.quantity })),
-            ...looseLines.map(([productId, quantity]) => ({ productId, quantity: Number(quantity) })),
-          ],
+          lines: readyLines.filter((line) => line.valid).map((line) => ({ packingListId: line.packingListId, quantity: line.quantity })),
         }),
       });
+      // The shortfalls given a reason are noted on the order: what is left beyond what is already noted.
+      const notes = [];
+      for (const item of data.items) {
+        const reason = reasons[item.productId];
+        const quantity = Math.round((shortfallOf(item) - notedShort(item.productId)) * 1000) / 1000;
+        if (!reason || quantity <= 0) continue;
+        try {
+          await apiRequest("/api/shortfalls", {
+            method: "POST",
+            body: JSON.stringify({ salesOrderId, productId: item.productId, quantity, reason, notes: "Left after this shipment", idempotencyKey: `${key}-${item.productId}` }),
+          });
+        } catch (cause) {
+          notes.push(`${item.sku}: ${cause.message}`);
+        }
+      }
+      if (notes.length) window.alert(`Shipment created. Some shortfalls could not be noted:\n${notes.join("\n")}`);
       onCreated(created);
     } catch (cause) {
       setError(cause.message);
@@ -83,7 +104,7 @@ export default function ShipmentDialog({ initialSalesOrderId = "", onClose, onCr
       <form className="inv-dialog" onSubmit={submit}>
         <div className="inv-field">
           <label htmlFor="sh-order">Sales order *</label>
-          <select id="sh-order" required value={salesOrderId} onChange={(event) => { setSalesOrderId(event.target.value); setSelected([]); setQuantities({}); setLoose({}); setError(""); }}>
+          <select id="sh-order" required value={salesOrderId} onChange={(event) => { setSalesOrderId(event.target.value); setSelected([]); setQuantities({}); setReasons({}); setError(""); }}>
             <option value="">{orders.error ? "Sales orders unavailable" : "Select approved order"}</option>
             {(orders.data?.orders ?? []).map((order) => <option key={order.id} value={order.id}>{order.orderNumber} · {order.customerName}</option>)}
           </select>
@@ -94,21 +115,34 @@ export default function ShipmentDialog({ initialSalesOrderId = "", onClose, onCr
           <>
             <div className="inv-table-wrap">
               <table className="inv-table">
-                <thead><tr><th>Item</th><th className="inv-num">Ordered</th><th className="inv-num">Shipped</th><th className="inv-num">Remaining</th><th className="inv-num">Packed, ready</th><th className="inv-num">Loose stock to ship</th></tr></thead>
+                <thead><tr><th>Item</th><th className="inv-num">Ordered</th><th className="inv-num">Shipped</th><th className="inv-num">Remaining</th><th className="inv-num">Packed, ready</th><th className="inv-num">Shortfall</th><th>Reason</th></tr></thead>
                 <tbody>
-                  {data.items.map((item) => (
-                    <tr key={item.productId}>
-                      <td data-label="Item"><strong>{item.sku}</strong><small>{item.productName}</small></td>
-                      <td data-label="Ordered" className="inv-num">{item.ordered} {item.unit}</td>
-                      <td data-label="Shipped" className="inv-num">{item.shipped}</td>
-                      <td data-label="Remaining" className="inv-num">{item.remaining}</td>
-                      <td data-label="Packed, ready" className="inv-num">{item.packedReady}</td>
-                      <td data-label="Loose stock to ship" className="inv-num">
-                        <input aria-label={`Loose quantity of ${item.sku}`} type="number" step="any" min="0" style={{ width: 110 }}
-                          value={loose[item.productId] ?? ""} onChange={(event) => setLoose((current) => ({ ...current, [item.productId]: event.target.value }))} />
-                      </td>
-                    </tr>
-                  ))}
+                  {data.items.map((item) => {
+                    const short = shortfallOf(item);
+                    const noted = notedShort(item.productId);
+                    return (
+                      <tr key={item.productId}>
+                        <td data-label="Item"><strong>{item.sku}</strong><small>{item.productName}</small></td>
+                        <td data-label="Ordered" className="inv-num">{item.ordered} {item.unit}</td>
+                        <td data-label="Shipped" className="inv-num">{item.shipped}</td>
+                        <td data-label="Remaining" className="inv-num">{item.remaining}</td>
+                        <td data-label="Packed, ready" className="inv-num">{item.packedReady}</td>
+                        <td data-label="Shortfall" className="inv-num">
+                          {short > 0 ? <strong style={{ color: "#b42318" }}>{Math.round(short * 1000) / 1000}</strong> : "0"}
+                          {noted > 0 && <small>{Math.round(noted * 1000) / 1000} already noted</small>}
+                        </td>
+                        <td data-label="Reason">
+                          {short > noted ? (
+                            <select aria-label={`Shortfall reason for ${item.sku}`} value={reasons[item.productId] ?? ""}
+                              onChange={(event) => setReasons((current) => ({ ...current, [item.productId]: event.target.value }))}>
+                              <option value="">Don&apos;t note</option>
+                              {SHORTFALL_REASONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                            </select>
+                          ) : <small>—</small>}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -142,7 +176,7 @@ export default function ShipmentDialog({ initialSalesOrderId = "", onClose, onCr
           </>
         )}
 
-        <LocationInput label="Ship from (loose items)" blankHint="packed lists ship from where they are kept" locations={locations.data ?? []} locationId={locationId} text={chosen.locationText} onChange={setChosen} />
+        <p className="inv-field__hint">Packed lists ship from where they are kept. Shortfall: what is still left of each item after this shipment; choose a reason to note it on the order.</p>
         <div className="inv-dialog__grid">
           <div className="inv-field"><label htmlFor="sh-vehicle">Vehicle number</label><input id="sh-vehicle" maxLength={40} value={transport.vehicleNumber} onChange={setField("vehicleNumber")} /></div>
           <div className="inv-field"><label htmlFor="sh-driver">Driver</label><input id="sh-driver" maxLength={120} value={transport.driverName} onChange={setField("driverName")} /></div>
