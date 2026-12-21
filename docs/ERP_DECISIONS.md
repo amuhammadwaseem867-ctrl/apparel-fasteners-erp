@@ -2020,3 +2020,7 @@ navigation.
   reports the marker and schema match; a failing precheck leaves the
   database untouched. Later go-live runs see these migrations as applied.
 - The route and its token are removed / disabled once done.
+- Done 2026-12-21: both migrations applied on live (marker now 26a7c610…;
+  a second call reported "already up to date"), then the 183 archive
+  documents loaded (90 linked to a customer by name). The one-time routes
+  were removed and the token disabled. The code stays in git history.
