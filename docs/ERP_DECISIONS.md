@@ -2005,3 +2005,18 @@ navigation.
 - Printed in the AF7 layout with the document's own title; the archive
   notes show on screen only.
 
+
+## D-091 Live migrations applied from the server (2026-12-21)
+
+- Owner: "khud migration run ko live karo" (the laptop has no go-live
+  set-up yet). A one-time token route applies the two pending migrations
+  (20261216T1248_injection_moulding, 20261221T0702_invoice_archive) the
+  way `prisma db migrate` does: one transaction under Prisma's marker lock;
+  each operation's prechecks, SQL and postchecks from ops.json; then the
+  destination contract, a ledger row and the marker moved from "from" to
+  "to" only if it still reads "from". Any failure rolls everything back.
+- Tested on a copy at the live state (costing_history): afterwards
+  `prisma db migrate` finds nothing to apply and `prisma db verify`
+  reports the marker and schema match; a failing precheck leaves the
+  database untouched. Later go-live runs see these migrations as applied.
+- The route and its token are removed / disabled once done.
