@@ -2154,3 +2154,14 @@ navigation.
   it starts from the brass zipper's part prices and packing with the old
   aluminium chain (61/m) and teeth rates, so no costing changes until new
   aluminium rates are saved. Saved costings change only when recalculated.
+
+
+## D-096 Stock report one section at a time (2026-12-22)
+
+- Owner: "jese raw material stock me categories hain wese har aik me bna
+  do page by page, lamba kam hai". The stock report shows one section at a
+  time, picked with tabs as on Raw material stock (each tab shows how many
+  of its items are in stock); the first section opens first. Rows come 50
+  to a page with Previous / Next. Search and "Only items in stock" work
+  within the section. The grand total row is still the whole section's;
+  Download Excel still gives every section.

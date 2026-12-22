@@ -5,11 +5,14 @@
  * workbook, section by section (sliders, top & bottom, pin boxes, chain
  * rolls, the two tape libraries), each with its grand total, from the
  * live stock. Download Excel gives the same layout.
+ * One section at a time, chosen with tabs like Raw material stock, its
+ * rows 50 to a page (D-096).
  */
 
 import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 
+import InventoryPager from "@/components/inventory/InventoryPager";
 import useApiData from "@/lib/inventory/useApiData";
 
 import "@/components/inventory/InventoryWorkspace.css";
@@ -18,6 +21,7 @@ import "./StockReport.css";
 const num = (value, digits = 3) => (value === null || value === undefined || value === "" ? "—" : Number(value).toLocaleString("en-US", { maximumFractionDigits: digits }));
 const money = (value) => (value ? Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—");
 const dash = (value) => value || "—";
+const PAGE_SIZE = 50;
 
 const COLUMNS = {
   pieces: [
@@ -49,16 +53,22 @@ export default function StockReportPage() {
   const data = useApiData("/api/inventory/stock-report");
   const [search, setSearch] = useState("");
   const [inStock, setInStock] = useState(true);
-  const [section, setSection] = useState("");
+  const [chosen, setChosen] = useState("");
+  const [page, setPage] = useState(1);
 
-  const sections = useMemo(() => {
+  const all = data.data?.sections ?? [];
+  // The first section until another tab is chosen.
+  const entry = all.find((item) => item.title === chosen) ?? all[0] ?? null;
+  const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return (data.data?.sections ?? []).filter((entry) => !section || entry.title === section).map((entry) => {
-      const rows = entry.rows.filter((row) => (!inStock || row.quantity > 0)
-        && (!term || [row.sku, row.name, row.logo, row.colour, row.shade, row.page, row.material].some((value) => String(value ?? "").toLowerCase().includes(term))));
-      return { ...entry, rows };
-    });
-  }, [data.data, search, inStock, section]);
+    return (entry?.rows ?? []).filter((row) => (!inStock || row.quantity > 0)
+      && (!term || [row.sku, row.name, row.logo, row.colour, row.shade, row.page, row.material].some((value) => String(value ?? "").toLowerCase().includes(term))));
+  }, [entry, search, inStock]);
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const current = Math.min(page, pages);
+  const shown = rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+  const inStockCount = (item) => item.rows.filter((row) => row.quantity > 0).length;
+  const choose = (title) => { setChosen(title); setPage(1); };
 
   return (
     <main className="inv-page">
@@ -74,20 +84,22 @@ export default function StockReportPage() {
       </header>
 
       <section className="inv-card">
+        {all.length > 0 && (
+          <div className="inv-chips" role="tablist" aria-label="Section">
+            {all.map((item) => (
+              <button key={item.title} type="button" role="tab" aria-selected={entry?.title === item.title} className={`inv-chip${entry?.title === item.title ? " is-active" : ""}`} onClick={() => choose(item.title)}>
+                {item.title} <small>{inStockCount(item)}</small>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="inv-toolbar">
           <div className="inv-field">
             <label htmlFor="sr-search">Search</label>
-            <input id="sr-search" type="search" value={search} placeholder="SKU, logo, colour, shade or page" onChange={(event) => setSearch(event.target.value)} />
-          </div>
-          <div className="inv-field">
-            <label htmlFor="sr-section">Section</label>
-            <select id="sr-section" value={section} onChange={(event) => setSection(event.target.value)}>
-              <option value="">All sections</option>
-              {(data.data?.sections ?? []).map((entry) => <option key={entry.title} value={entry.title}>{entry.title}</option>)}
-            </select>
+            <input id="sr-search" type="search" value={search} placeholder="SKU, logo, colour, shade or page" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
           </div>
           <label className="sr-toggle">
-            <input type="checkbox" checked={inStock} onChange={(event) => setInStock(event.target.checked)} />
+            <input type="checkbox" checked={inStock} onChange={(event) => { setInStock(event.target.checked); setPage(1); }} />
             Only items in stock
           </label>
         </div>
@@ -99,10 +111,10 @@ export default function StockReportPage() {
         ) : data.data.items === 0 ? (
           <p className="inv-state">The stock report has not been loaded yet.</p>
         ) : (
-          sections.map((entry) => (
-            <section key={entry.title} className="sr-section" aria-label={entry.title}>
-              <h2>{entry.title} <small>{entry.rows.length} items</small></h2>
-              {entry.rows.length === 0 ? (
+          entry && (
+            <section id="sr-current" className="sr-section" aria-label={entry.title}>
+              <h2>{entry.title} <small>{rows.length} items{pages > 1 ? ` · page ${current} of ${pages}` : ""}</small></h2>
+              {rows.length === 0 ? (
                 <p className="inv-state">No items match.</p>
               ) : (
                 <div className="inv-table-wrap">
@@ -111,7 +123,7 @@ export default function StockReportPage() {
                       <tr>{COLUMNS[entry.kind].map(([name, , numeric]) => <th key={name} className={numeric ? "inv-num" : undefined}>{name}</th>)}</tr>
                     </thead>
                     <tbody>
-                      {entry.rows.map((row) => (
+                      {shown.map((row) => (
                         <tr key={row.sku}>
                           {COLUMNS[entry.kind].map(([name, value, numeric]) => <td key={name} data-label={name} className={numeric ? "inv-num" : undefined}>{value(row)}</td>)}
                         </tr>
@@ -129,10 +141,11 @@ export default function StockReportPage() {
                   </table>
                 </div>
               )}
+              <InventoryPager page={current} hasMore={current < pages} onChange={(next) => { setPage(next); document.getElementById("sr-current")?.scrollIntoView({ block: "start" }); }} />
             </section>
-          ))
+          )
         )}
-        <p className="sr-footnote">Grand totals are for the whole section, whatever the filters. Kg for pieces is worked out from the weight per kg; amount is quantity × unit price.</p>
+        <p className="sr-footnote">Grand totals are for the whole section, whatever the filters or page. The number on each tab is its items in stock. Kg for pieces is worked out from the weight per kg; amount is quantity × unit price.</p>
       </section>
     </main>
   );
