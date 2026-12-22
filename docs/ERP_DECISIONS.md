@@ -2063,3 +2063,33 @@ navigation.
   day-month-year; a line with only a month takes the previous line's date
   and is marked "date missing". A second dry run changed nothing. The
   route was removed and the token disabled.
+
+
+## D-093 Stock in the pattern of AF7's stock report (2026-12-22)
+
+- Owner: "Stock_Report_as_on_30-11-2026.xlsx add this stock in the
+  inventory … isi pattern me hona chahiye". The report has sliders (4.5 YG,
+  stainless steel, 3 # / 5 # sliders and pullers), 4.5 and 5 top & bottom,
+  5 pin boxes, two-way pin boxes, chain rolls (long and auto gap) and the
+  4.5 and 5 tape libraries: 1,149 rows, 1,004 with stock.
+- Every row is an item with the report's own SKU code (500001, 1051, B-1,
+  C-201 …), its section as the item's description, and its logo, colour,
+  material, pieces per kg (kept as the piece weight), roll length and
+  Roll / CM, book page and specific shade. Units: pieces, metres for chain
+  rolls, kg for tape. Rates: per piece; where the report rates a row per kg
+  (top stops, bottoms) the rate is turned into a per-piece rate with its
+  pieces per kg, so amounts match the report. Placement is the location
+  (General when blank).
+- The stock of the covered categories (Sliders, Top Stops, Bottom, Pin Box,
+  Two Pins, Chain Roll, Tape) becomes the report's closing balance: one
+  Stock In for increases, one Stock Adjustment for decreases. Items of
+  those categories not in the report (the 06-11 sheet's) are left with no
+  stock and archived; they had no orders or BOMs. Teeth, thread, tag string,
+  tipping, injection material and finished goods are not touched. Two
+  negative closings (500027 −238 pcs, 500087 −29 pcs) are loaded as 0.
+- Inventory → Stock report shows the stock section by section in the
+  report's columns with a grand total per section; Download Excel gives the
+  same layout (one sheet for sliders to chain rolls, one per tape library).
+- The raw material page counts an archived AF7 list item as present, as
+  adding the list already did, so it does not offer to re-add them.
+- Loaded by a one-time token route (dry run first), removed afterwards.

@@ -202,8 +202,10 @@ export async function getRawMaterialStock(filters: RawMaterialQuery) {
 
   const filtered = filters.stock ? items.filter((item) => item.stockStatus === filters.stock || (filters.stock === "ALERT" && item.stockStatus !== "OK")) : items;
   const standard = standardRawMaterials();
-  const all = (await db.orm.public.Product.all()).filter((product) => product.status !== "ARCHIVED");
-  const missing = standard.filter((entry) => !all.some((product) => matchesCatalogEntry(product, entry))).length;
+  const everything = await db.orm.public.Product.all();
+  const all = everything.filter((product) => product.status !== "ARCHIVED");
+  // An archived list item counts as present, as in addStandardRawMaterials (the stock report archives them, D-093).
+  const missing = standard.filter((entry) => !everything.some((product) => matchesCatalogEntry(product, entry))).length;
   const listed = all.filter((product) => filters.includeProducts || !/^finished/i.test(product.productType));
 
   return {

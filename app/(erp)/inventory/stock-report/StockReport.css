@@ -1,0 +1,8 @@
+/* Stock report page (D-093). */
+
+.sr-toggle { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--inv-text); align-self: end; padding-bottom: 8px; }
+.sr-section { display: grid; gap: 10px; margin-top: 18px; padding: 0 18px; }
+.sr-section h2 { margin: 0; font-size: 16px; color: var(--inv-text); }
+.sr-section h2 small { margin-left: 8px; font-size: 12px; font-weight: 500; color: var(--inv-muted); }
+.sr-table tfoot td { font-weight: 700; border-top: 2px solid var(--inv-border, #d6dbe5); background: rgba(31, 42, 68, 0.05); }
+.sr-footnote { margin: 14px 0 0; padding: 0 18px 16px; font-size: 12px; color: var(--inv-muted); }

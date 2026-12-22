@@ -110,6 +110,7 @@ export const NAV_GROUPS = [
         href: "/inventory",
         icon: Boxes,
         children: [
+          { label: "Stock report", href: "/inventory/stock-report" },
           { label: "Raw material stock", href: "/inventory/raw-material" },
           { label: "Items", href: "/inventory/item-master" },
           { label: "Stock by location", href: "/inventory/stock" },
