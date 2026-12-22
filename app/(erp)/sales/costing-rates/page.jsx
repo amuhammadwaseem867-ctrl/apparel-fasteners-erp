@@ -6,6 +6,8 @@
  * saved. Open to sales:update while costing is being tried out.
  * A month can have its own rates (D-080): costings dated in that month use
  * them; every other month uses the general rates.
+ * Aluminium zippers have their own section (D-095): teeth prices, packing
+ * and, per gauge, chain, stops, pin boxes and sliders.
  */
 
 import Link from "next/link";
@@ -20,8 +22,6 @@ import "@/components/inventory/InventoryWorkspace.css";
 
 const GLOBAL_FIELDS = [
   ["brassPricePerKg", "Brass price per kg (PKR)"],
-  ["aluminiumTeethPricePerKg", "Aluminium teeth Y-cut per kg (chain rolls)"],
-  ["aluminiumPlainTeethPricePerKg", "Aluminium teeth plain per kg (chain rolls)"],
   ["packingPerPc", "Packing per piece (PKR)"],
   ["scrapRecoveryPercent", "Brass scrap recovered (%)"],
   ["teethDeductionCm", "Teeth length = size minus (cm)"],
@@ -44,8 +44,23 @@ const GAUGE_FIELDS = [
   ["bottomStopPerPc", "Bottom stop per pc (close end)"],
   ["pinBoxSetPerPc", "Pin box set per pc (open end)"],
   ["twoWayPinBoxSetPerPc", "2-way pin box set per pc (2-way open end)"],
-  ["aluminiumChainPerMeter", "Aluminium chain per meter (ready-made, zippers)"],
-  ["aluminiumGramsPerMeter", "Aluminium teeth grams per meter (chain rolls)"],
+  ["topStopPerPc", "Top stop per pc (×2)"],
+  ["pullerPerPc", "Puller / slider per pc"],
+  ["sliderPerPc", "Slider sold alone per pc (buy price)"],
+];
+
+/* Aluminium zipper (D-095): overall, then per gauge. */
+const ALUMINIUM_FIELDS = [
+  ["aluminiumTeethPricePerKg", "Aluminium teeth Y-cut per kg (chain rolls)"],
+  ["aluminiumPlainTeethPricePerKg", "Aluminium teeth plain per kg (chain rolls)"],
+];
+
+const ALUMINIUM_GAUGE_FIELDS = [
+  ["chainPerMeter", "Aluminium chain per meter (ready-made, zippers)"],
+  ["gramsPerMeter", "Aluminium teeth grams per meter (chain rolls)"],
+  ["bottomStopPerPc", "Bottom stop per pc (close end)"],
+  ["pinBoxSetPerPc", "Pin box set per pc (open end)"],
+  ["twoWayPinBoxSetPerPc", "2-way pin box set per pc (2-way open end)"],
   ["topStopPerPc", "Top stop per pc (×2)"],
   ["pullerPerPc", "Puller / slider per pc"],
   ["sliderPerPc", "Slider sold alone per pc (buy price)"],
@@ -55,15 +70,20 @@ const monthLabel = (month) => (month ? new Date(`${month}-01T00:00:00`).toLocale
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
 const blankGauge = (gauge = "") => ({ gauge, ...Object.fromEntries(GAUGE_FIELDS.map(([key]) => [key, 0])) });
+const blankAluminiumGauge = (gauge = "") => ({ gauge, ...Object.fromEntries(ALUMINIUM_GAUGE_FIELDS.map(([key]) => [key, 0])) });
 
 function RatesForm({ initial, editable, month, onSaved }) {
-  const [rates, setRates] = useState(() => ({ ...initial, platedText: initial.platedFinishes.join(", ") }));
+  const [rates, setRates] = useState(() => ({ ...initial, platedText: initial.platedFinishes.join(", "), aluminiumPackingPerPc: initial.aluminium?.packingPerPc ?? initial.packingPerPc, aluminiumGauges: initial.aluminium?.gauges ?? [] }));
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const setGlobal = (key) => (event) => setRates((current) => ({ ...current, [key]: event.target.value }));
   const setGauge = (index, key) => (event) => setRates((current) => ({
     ...current,
     gauges: current.gauges.map((gauge, at) => (at === index ? { ...gauge, [key]: event.target.value } : gauge)),
+  }));
+  const setAluminiumGauge = (index, key) => (event) => setRates((current) => ({
+    ...current,
+    aluminiumGauges: current.aluminiumGauges.map((gauge, at) => (at === index ? { ...gauge, [key]: event.target.value } : gauge)),
   }));
 
   async function save(event) {
@@ -72,9 +92,13 @@ function RatesForm({ initial, editable, month, onSaved }) {
     setMessage("");
     try {
       const body = {
-        ...Object.fromEntries(GLOBAL_FIELDS.map(([key]) => [key, Number(rates[key])])),
+        ...Object.fromEntries([...GLOBAL_FIELDS, ...ALUMINIUM_FIELDS].map(([key]) => [key, Number(rates[key])])),
         platedFinishes: rates.platedText.split(",").map((word) => word.trim()).filter(Boolean),
         gauges: rates.gauges.map((gauge) => ({ gauge: String(gauge.gauge), ...Object.fromEntries(GAUGE_FIELDS.map(([key]) => [key, Number(gauge[key])])) })),
+        aluminium: {
+          packingPerPc: Number(rates.aluminiumPackingPerPc),
+          gauges: rates.aluminiumGauges.map((gauge) => ({ gauge: String(gauge.gauge), ...Object.fromEntries(ALUMINIUM_GAUGE_FIELDS.map(([key]) => [key, Number(gauge[key])])) })),
+        },
       };
       await apiRequest(`/api/costing/rates${month ? `?month=${month}` : ""}`, { method: "PUT", body: JSON.stringify(body) });
       setMessage(month
@@ -105,7 +129,7 @@ function RatesForm({ initial, editable, month, onSaved }) {
       </section>
       <section className="inv-card">
         <div className="inv-card__header">
-          <h2>Per zipper gauge</h2>
+          <h2>Per zipper gauge (metal / brass)</h2>
           {editable && <button type="button" className="inv-link-button" onClick={() => setRates((current) => ({ ...current, gauges: [...current.gauges, blankGauge()] }))}>Add gauge</button>}
         </div>
         <div className="inv-table-wrap">
@@ -119,6 +143,36 @@ function RatesForm({ initial, editable, month, onSaved }) {
                   <td data-label="Rate">{label}</td>
                   {rates.gauges.map((gauge, index) => (
                     <td key={index} data-label={`#${gauge.gauge}`}><input aria-label={`${label} #${gauge.gauge}`} type="number" step="any" min="0" required disabled={!editable} style={{ width: 110 }} value={gauge[key]} onChange={setGauge(index, key)} /></td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section className="inv-card">
+        <div className="inv-card__header">
+          <h2>Aluminium zipper</h2>
+          {editable && <button type="button" className="inv-link-button" onClick={() => setRates((current) => ({ ...current, aluminiumGauges: [...current.aluminiumGauges, blankAluminiumGauge()] }))}>Add gauge</button>}
+        </div>
+        <p className="inv-field__hint" style={{ padding: "0 16px" }}>Every zipper or chain roll with &quot;Aluminium&quot; in its name is costed with these rates. The cut margin and roll length still come from the gauge above.</p>
+        <div className="inv-dialog__grid" style={{ padding: 16 }}>
+          {ALUMINIUM_FIELDS.map(([key, label]) => (
+            <div className="inv-field" key={key}><label htmlFor={`cr-${key}`}>{label}</label><input id={`cr-${key}`} type="number" step="any" min="0" required disabled={!editable} value={rates[key]} onChange={setGlobal(key)} /></div>
+          ))}
+          <div className="inv-field"><label htmlFor="cr-al-packing">Packing per piece (PKR)</label><input id="cr-al-packing" type="number" step="any" min="0" required disabled={!editable} value={rates.aluminiumPackingPerPc} onChange={setGlobal("aluminiumPackingPerPc")} /></div>
+        </div>
+        <div className="inv-table-wrap">
+          <table className="inv-table">
+            <thead><tr><th>Rate</th>{rates.aluminiumGauges.map((gauge, index) => (
+              <th key={index}>#<input aria-label="Aluminium gauge" style={{ width: 60 }} disabled={!editable} value={gauge.gauge} onChange={setAluminiumGauge(index, "gauge")} /></th>
+            ))}</tr></thead>
+            <tbody>
+              {ALUMINIUM_GAUGE_FIELDS.map(([key, label]) => (
+                <tr key={key}>
+                  <td data-label="Rate">{label}</td>
+                  {rates.aluminiumGauges.map((gauge, index) => (
+                    <td key={index} data-label={`#${gauge.gauge}`}><input aria-label={`Aluminium ${label} #${gauge.gauge}`} type="number" step="any" min="0" required disabled={!editable} style={{ width: 110 }} value={gauge[key]} onChange={setAluminiumGauge(index, key)} /></td>
                   ))}
                 </tr>
               ))}

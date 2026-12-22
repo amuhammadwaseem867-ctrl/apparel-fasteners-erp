@@ -207,3 +207,32 @@ test("D-066: tape, sliders and pins sold alone; gauge without #; zipper with the
   assert.deepEqual(order.skipped.map((row) => row.lineNo), [2, 7, 8], "loose sliders; tape without kg or meters");
   assert.equal(order.sections.find((s) => s.end === "Chain roll" && s.gauge === "4.5").countUnit, "Pcs");
 });
+
+test("D-095: aluminium zippers use their own section of rates; brass zippers and rates saved before it are unchanged", () => {
+  const lines = [
+    { lineNo: 1, productName: "#5 Aluminium Zipper Open End", size: "20 inch", finish: "Silver", quantity: 1000, unit: "Pcs" },
+    { lineNo: 2, productName: "#5 Metal Zipper Open End", size: "20 inch", finish: "Golden Brass", quantity: 1000, unit: "Pcs" },
+    { lineNo: 3, productName: "#5 Aluminium Pin Box", size: null, finish: null, quantity: 500, unit: "Pcs" },
+  ];
+  const before = costOrder(lines, DEFAULT_COSTING_RATES, 0);
+  // Rates saved before D-095 (no aluminium section) cost exactly as the defaults.
+  const legacy = costOrder(lines, { ...DEFAULT_COSTING_RATES, aluminium: undefined }, 0);
+  assert.equal(legacy.totals.materialCost, before.totals.materialCost);
+
+  const g5 = DEFAULT_COSTING_RATES.gauges.find((g) => g.gauge === "5");
+  const rates = {
+    ...DEFAULT_COSTING_RATES,
+    aluminium: { packingPerPc: 0.5, gauges: [{ gauge: "5", chainPerMeter: 70, gramsPerMeter: 13.24, bottomStopPerPc: 0.3, pinBoxSetPerPc: 1.5, twoWayPinBoxSetPerPc: 1.2, topStopPerPc: 0.2, pullerPerPc: 12, sliderPerPc: 0 }] },
+  };
+  const after = costOrder(lines, rates, 0);
+  const alu = after.sections.find((s) => s.material === "Aluminium" && s.end === "Open end");
+  const price = (section, key) => section.items.find((i) => i.key === key)?.unitPrice;
+  assert.deepEqual(["aluminium-chain", "pin-box", "puller", "top-stop", "packing"].map((key) => price(alu, key)), [70, 1.5, 12, 0.2, 0.5]);
+  const brass = after.sections.find((s) => s.material === "Brass" && s.end === "Open end");
+  const brassBefore = before.sections.find((s) => s.material === "Brass" && s.end === "Open end");
+  assert.equal(brass.materialCost, brassBefore.materialCost, "brass zippers are not touched");
+  assert.deepEqual([price(brass, "pin-box"), price(brass, "puller"), price(brass, "packing")], [g5.pinBoxSetPerPc, g5.pullerPerPc, DEFAULT_COSTING_RATES.packingPerPc]);
+  const pin = after.sections.find((s) => s.end === "Pin");
+  assert.equal(pin.material, "Aluminium");
+  assert.equal(price(pin, "pin-box"), 1.5, "an aluminium pin box sold alone takes the aluminium rate");
+});

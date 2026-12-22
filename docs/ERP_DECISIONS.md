@@ -2134,3 +2134,23 @@ navigation.
   uploads are type- and content-checked, 5 MB at most, and served with
   nosniff; unexpected errors return a generic message (details only in the
   server log); one-time admin routes are removed and their token disabled.
+
+
+## D-095 Aluminium zipper rates in their own section (2026-12-22)
+
+- Owner: "costing rates me for allumunium zipper alahida portion bnao".
+  Costing rates has an "Aluminium zipper" section: aluminium teeth Y-cut
+  and plain per kg (chain rolls), aluminium packing per piece, and per
+  gauge: ready-made chain per meter, teeth grams per meter (chain rolls),
+  bottom stop, pin box set, 2-way pin box set, top stop (×2), puller /
+  slider, and slider sold alone. The brass table is now "Per zipper gauge
+  (metal / brass)" and no longer has the aluminium rows.
+- A line with "Aluminium" / "Aluminum" in its name is costed with these
+  rates: zippers (chain, stops, pin box, puller, packing), aluminium chain
+  rolls (teeth grams), and aluminium pins or sliders sold alone. Brass
+  zippers are not changed. An aluminium gauge must also be in the brass
+  table: the cut margin and roll length come from there.
+- Rates saved before this (general and monthly) have no aluminium section:
+  it starts from the brass zipper's part prices and packing with the old
+  aluminium chain (61/m) and teeth rates, so no costing changes until new
+  aluminium rates are saved. Saved costings change only when recalculated.

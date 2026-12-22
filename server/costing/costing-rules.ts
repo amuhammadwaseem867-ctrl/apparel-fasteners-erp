@@ -35,6 +35,12 @@
  * teeth price), not the ready-made chain rate. The customer's own chain roll costs us no
  * chain; a chain roll "for plating" is a plating job on the customer's
  * chain: plating only.
+ * Aluminium zippers have their own rates (D-095): per gauge, the ready-made
+ * chain per meter, aluminium teeth grams per meter (chain rolls), bottom
+ * stop, pin box set, 2-way pin box set, top stop, puller / slider and slider
+ * sold alone, and their own packing. Rates saved before D-095 have none:
+ * they start from the brass zipper's part prices and the old aluminium
+ * chain and teeth rates, so no costing changes until they are set.
  * Pure functions: rates come in, numbers go out (rounded only for display).
  */
 
@@ -64,6 +70,24 @@ export type GaugeRates = {
   sliderPerPc: number;
 };
 
+/* Aluminium zippers' own rates for one gauge (D-095). */
+export type AluminiumGaugeRates = {
+  gauge: string;
+  chainPerMeter: number;
+  gramsPerMeter: number;
+  bottomStopPerPc: number;
+  pinBoxSetPerPc: number;
+  twoWayPinBoxSetPerPc: number;
+  topStopPerPc: number;
+  pullerPerPc: number;
+  sliderPerPc: number;
+};
+
+export type AluminiumRates = {
+  packingPerPc: number;
+  gauges: AluminiumGaugeRates[];
+};
+
 export type CostingRates = {
   brassPricePerKg: number;
   /* Aluminium teeth for chain rolls (D-065): Y-cut and plain (common) teeth. */
@@ -77,7 +101,29 @@ export type CostingRates = {
   wastageLargeKgPer1000m: number;
   platedFinishes: string[];
   gauges: GaugeRates[];
+  /* Aluminium zippers (D-095); missing on rates saved before it. */
+  aluminium?: AluminiumRates;
 };
+
+/* An aluminium gauge as it was costed before D-095: the brass zipper's parts, the old aluminium chain and teeth rates. */
+export function aluminiumFromBrass(g: GaugeRates): AluminiumGaugeRates {
+  return {
+    gauge: g.gauge,
+    chainPerMeter: g.aluminiumChainPerMeter ?? 61,
+    gramsPerMeter: g.aluminiumGramsPerMeter ?? 0,
+    bottomStopPerPc: g.bottomStopPerPc,
+    pinBoxSetPerPc: g.pinBoxSetPerPc,
+    twoWayPinBoxSetPerPc: g.twoWayPinBoxSetPerPc,
+    topStopPerPc: g.topStopPerPc,
+    pullerPerPc: g.pullerPerPc,
+    sliderPerPc: g.sliderPerPc ?? 0,
+  };
+}
+
+/* The aluminium rates for a gauge: its own, or as before D-095 from the brass gauge. */
+export function aluminiumRatesFor(rates: CostingRates, g: GaugeRates): AluminiumGaugeRates {
+  return rates.aluminium?.gauges.find((item) => item.gauge === g.gauge) ?? aluminiumFromBrass(g);
+}
 
 /*
  * The master sheet's "just material" prices and the owner's answers
@@ -109,6 +155,7 @@ export const DEFAULT_COSTING_RATES: CostingRates = {
     },
   ],
 };
+DEFAULT_COSTING_RATES.aluminium = { packingPerPc: DEFAULT_COSTING_RATES.packingPerPc, gauges: DEFAULT_COSTING_RATES.gauges.map(aluminiumFromBrass) };
 
 export type CostingLineInput = {
   lineNo: number;
@@ -273,7 +320,8 @@ function costPart(line: CostingLineInput, part: "Tape" | "Slider" | "Pin", gauge
   const tapeKg = part === "Tape" ? (isKg ? line.quantity : line.quantity / gaugeRates.tapeMetersPerKg) : 0;
   return {
     line: {
-      ...line, gauge: useGauge, end: part, material: "Brass" as const, noSlider: true, chainSource: "full" as const,
+      // An aluminium pin or slider sold alone takes the aluminium rates (D-095); tape is tape.
+      ...line, gauge: useGauge, end: part, material: (part !== "Tape" && isAluminium(line.productName) ? "Aluminium" : "Brass") as CostedLine["material"], noSlider: true, chainSource: "full" as const,
       countUnit: (part === "Tape" ? "Kg" : "Pcs") as CostedLine["countUnit"], sizeCm: 0, cutCm: 0, meters: 0, rolls: 0,
       tapeKg, teethCm: 0, brassGramsPerZipper: 0, brassKg: 0, gapBrassKg: 0, plated: false,
     },
@@ -287,9 +335,10 @@ export function costLine(line: CostingLineInput, rates: CostingRates): { line?: 
   // Loose sliders (SS, logo, DA, man sliders) differ too much from the puller rate: they are costed at their
   // own buy price, "Slider sold alone per pc" (D-087); until that is set they stay not costed.
   if (part === "Slider") {
-    const sliderRate = gauge ? rates.gauges.find((item) => item.gauge === gauge)?.sliderPerPc ?? 0 : 0;
+    const brass = gauge ? rates.gauges.find((item) => item.gauge === gauge) : undefined;
+    const sliderRate = !brass ? 0 : isAluminium(line.productName) ? aluminiumRatesFor(rates, brass).sliderPerPc : brass.sliderPerPc ?? 0;
     if (!gauge) return skip("Slider sold alone with no gauge (#4.5, #5 ...) in the name: no slider price to cost it.");
-    if (!(sliderRate > 0)) return skip(`Slider sold alone: set "Slider sold alone per pc" for #${gauge} in Costing rates to cost it.`);
+    if (!(sliderRate > 0)) return skip(`Slider sold alone: set "Slider sold alone per pc" for ${isAluminium(line.productName) ? "aluminium " : ""}#${gauge} in Costing rates to cost it.`);
   }
   if (part) return costPart(line, part, gauge, rates, skip);
   if (!gauge) return skip("No zipper gauge (#4.5, #5 ...) in the item name.");
@@ -358,7 +407,7 @@ function item(key: string, name: string, unit: string, required: number, rejecti
 const sum = <T,>(rows: T[], pick: (row: T) => number) => rows.reduce((total, row) => total + pick(row), 0);
 
 function aluminiumRollItems(lines: CostedLine[], g: GaugeRates, rates: CostingRates, pieces: number) {
-  const gramsPerMeter = g.aluminiumGramsPerMeter ?? 0;
+  const gramsPerMeter = aluminiumRatesFor(rates, g).gramsPerMeter;
   const tapeKg = sum(lines, (line) => line.meters) / g.tapeMetersPerKg;
   const yCutKg = sum(lines.filter((line) => !line.plainTeeth), (line) => line.meters) * gramsPerMeter / 1000;
   const plainKg = sum(lines.filter((line) => line.plainTeeth), (line) => line.meters) * gramsPerMeter / 1000;
@@ -379,13 +428,16 @@ export function costSection(lines: CostedLine[], rates: CostingRates): CostSecti
   const brassKg = sum(lines, (line) => line.brassKg);
   const gapBrassKg = sum(lines, (line) => line.gapBrassKg);
 
+  // Aluminium zippers' parts and packing come from their own rates (D-095).
+  const parts = material === "Aluminium" ? aluminiumRatesFor(rates, g) : { ...g, sliderPerPc: g.sliderPerPc ?? 0 };
+  const packingPerPc = material === "Aluminium" ? rates.aluminium?.packingPerPc ?? rates.packingPerPc : rates.packingPerPc;
   if (end === "Tape" || end === "Slider" || end === "Pin") {
     const twoWay = /(2|two)[\s-]*way/i.test(lines[0].productName);
     const items = [end === "Tape"
       ? item("tape", "Tape", "Kg", tapeKg, 0, g.tapePricePerKg, pieces)
       : end === "Slider"
-        ? item("slider", "Slider (sold alone)", "Pcs", pieces, 0, g.sliderPerPc ?? 0, pieces)
-        : item(twoWay ? "two-way-pin-box" : "pin-box", twoWay ? "Two-way pin box set" : "Pin box set", "Pcs", pieces, 0, twoWay ? g.twoWayPinBoxSetPerPc : g.pinBoxSetPerPc, pieces)];
+        ? item("slider", "Slider (sold alone)", "Pcs", pieces, 0, parts.sliderPerPc, pieces)
+        : item(twoWay ? "two-way-pin-box" : "pin-box", twoWay ? "Two-way pin box set" : "Pin box set", "Pcs", pieces, 0, twoWay ? parts.twoWayPinBoxSetPerPc : parts.pinBoxSetPerPc, pieces)];
     const totalExpense = sum(items, (row) => row.expense);
     return {
       gauge, end, material, countUnit, chainSource, customerSliders: 0, pieces, meters: 0, rolls: 0, tapeKg, brassKg: 0, lines,
@@ -411,7 +463,7 @@ export function costSection(lines: CostedLine[], rates: CostingRates): CostSecti
     : aluminium && end === "Chain roll"
     ? aluminiumRollItems(lines, g, rates, pieces)
     : aluminium
-    ? [item("aluminium-chain", "Aluminium chain", "Meter", meters, 0, g.aluminiumChainPerMeter ?? 61, pieces)]
+    ? [item("aluminium-chain", "Aluminium chain", "Meter", meters, 0, aluminiumRatesFor(rates, g).chainPerMeter, pieces)]
     : [
       item("tape", "Tape", "Kg", tapeKg, wastage.tapeKg, g.tapePricePerKg, pieces),
       // A rate of 0 means not charged: the item is left off the costing.
@@ -421,13 +473,13 @@ export function costSection(lines: CostedLine[], rates: CostingRates): CostSecti
     ];
   const components = end === "Chain roll" ? [] : [
     end === "2-way open end"
-      ? item("two-way-pin-box", "Two-way pin box set", "Pcs", pieces, 0, g.twoWayPinBoxSetPerPc, pieces)
+      ? item("two-way-pin-box", "Two-way pin box set", "Pcs", pieces, 0, parts.twoWayPinBoxSetPerPc, pieces)
       : end === "Open end"
-        ? item("pin-box", "Pin box set", "Pcs", pieces, 0, g.pinBoxSetPerPc, pieces)
-        : item("bottom-stop", "Bottom stop", "Pcs", pieces, 0, g.bottomStopPerPc, pieces),
-    ...(sliders > 0 ? [item("puller", end === "2-way open end" ? "Puller / slider (2 per piece)" : "Puller / slider", "Pcs", sliders, 0, g.pullerPerPc, pieces)] : []),
-    item("top-stop", "Top stop (2 per piece)", "Pcs", pieces * 2, 0, g.topStopPerPc, pieces),
-    item("packing", "Packing", "Pcs", pieces, 0, rates.packingPerPc, pieces),
+        ? item("pin-box", "Pin box set", "Pcs", pieces, 0, parts.pinBoxSetPerPc, pieces)
+        : item("bottom-stop", "Bottom stop", "Pcs", pieces, 0, parts.bottomStopPerPc, pieces),
+    ...(sliders > 0 ? [item("puller", end === "2-way open end" ? "Puller / slider (2 per piece)" : "Puller / slider", "Pcs", sliders, 0, parts.pullerPerPc, pieces)] : []),
+    item("top-stop", "Top stop (2 per piece)", "Pcs", pieces * 2, 0, parts.topStopPerPc, pieces),
+    item("packing", "Packing", "Pcs", pieces, 0, packingPerPc, pieces),
   ];
   const items = [...chain, ...components];
   const totalExpense = sum(items, (row) => row.expense);

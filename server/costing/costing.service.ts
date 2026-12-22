@@ -12,7 +12,7 @@ import { db } from "../core/database/client";
 import { AppError } from "../core/errors/app-error";
 import { allocateDocumentNumber } from "../inventory/inventory.service";
 import { getSalesOrder } from "../sales/sales.service";
-import { DEFAULT_COSTING_RATES, costOrder, type CostingRates } from "./costing-rules";
+import { aluminiumFromBrass, DEFAULT_COSTING_RATES, costOrder, type CostingRates } from "./costing-rules";
 
 const KEY = "costing.rates";
 const rate = z.number().finite().min(0).max(100000000);
@@ -42,6 +42,19 @@ export const gaugeRatesSchema = z.object({
   sliderPerPc: rate.optional(),
 });
 
+/* Aluminium zippers' own rates for one gauge (D-095). */
+export const aluminiumGaugeSchema = z.object({
+  gauge: z.string().trim().regex(/^\d+(\.\d+)?$/, "Use a number, e.g. 4.5 or 5.").transform((value) => String(Number(value))),
+  chainPerMeter: rate,
+  gramsPerMeter: rate,
+  bottomStopPerPc: rate,
+  pinBoxSetPerPc: rate,
+  twoWayPinBoxSetPerPc: rate,
+  topStopPerPc: rate,
+  pullerPerPc: rate,
+  sliderPerPc: rate,
+});
+
 export const costingRatesSchema = z.object({
   brassPricePerKg: rate,
   // Saved before D-065: the default is used.
@@ -55,9 +68,16 @@ export const costingRatesSchema = z.object({
   wastageLargeKgPer1000m: rate,
   platedFinishes: z.array(z.string().trim().min(1).max(40)).max(30),
   gauges: z.array(gaugeRatesSchema).min(1).max(20),
+  // Saved before D-095: aluminium zippers start from the brass gauges' rates.
+  aluminium: z.object({ packingPerPc: rate, gauges: z.array(aluminiumGaugeSchema).max(20) }).optional(),
 }).superRefine((value, context) => {
   const gauges = value.gauges.map((item) => item.gauge);
   if (new Set(gauges).size !== gauges.length) context.addIssue({ code: "custom", path: ["gauges"], message: "Each gauge only once." });
+  const aluminium = value.aluminium?.gauges.map((item) => item.gauge) ?? [];
+  if (new Set(aluminium).size !== aluminium.length) context.addIssue({ code: "custom", path: ["aluminium", "gauges"], message: "Each aluminium gauge only once." });
+  // The cut margin and roll length come from the gauge's main rates.
+  const missing = aluminium.filter((gauge) => !gauges.includes(gauge));
+  if (missing.length) context.addIssue({ code: "custom", path: ["aluminium", "gauges"], message: `Add #${missing.join(", #")} to the per-gauge rates too: its cut margin and roll length come from there.` });
 });
 
 /*
@@ -139,6 +159,8 @@ function readRates(value: string): CostingRates {
     aluminiumTeethPricePerKg: parsed.data.aluminiumTeethPricePerKg ?? DEFAULT_COSTING_RATES.aluminiumTeethPricePerKg,
     aluminiumPlainTeethPricePerKg: parsed.data.aluminiumPlainTeethPricePerKg ?? DEFAULT_COSTING_RATES.aluminiumPlainTeethPricePerKg,
     gauges,
+    // Saved before D-095: aluminium zippers as they were costed then (brass parts, packing, old chain rate).
+    aluminium: parsed.data.aluminium ?? { packingPerPc: parsed.data.packingPerPc, gauges: gauges.map(aluminiumFromBrass) },
   };
 }
 
