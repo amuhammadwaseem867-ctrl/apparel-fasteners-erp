@@ -2093,3 +2093,8 @@ navigation.
 - The raw material page counts an archived AF7 list item as present, as
   adding the list already did, so it does not offer to re-add them.
 - Loaded by a one-time token route (dry run first), removed afterwards.
+- Done 2026-12-22 on live: 1,149 items added (1,004 with stock: 4,600,496
+  pieces, 11,956.23 m chain roll, 1,500.65 kg tape) by SIN-2026-000002;
+  the 06-11 sheet's 252 items of these categories archived, their stock
+  (229 balances) taken out by ADJ-2026-000001. A second dry run changed
+  nothing. The routes were removed and the token disabled.
