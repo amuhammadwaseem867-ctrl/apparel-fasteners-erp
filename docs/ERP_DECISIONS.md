@@ -2098,3 +2098,39 @@ navigation.
   the 06-11 sheet's 252 items of these categories archived, their stock
   (229 balances) taken out by ADJ-2026-000001. A second dry run changed
   nothing. The routes were removed and the token disabled.
+
+
+## D-094 Security upgrade and hardening (2026-12-22)
+
+- Owner: "next js security upgrade karo aur application non hackable
+  bnao". Next.js 16.4.0 had critical advisories, among them unauthenticated
+  remote code execution (image optimisation with SVG; `use cache`
+  functions) and a Server Actions denial of service: upgraded to 16.5.3
+  (eslint-config-next with it). zod to 4.6.7 (memory exhaustion).
+- Transitive packages with advisories are pinned to fixed releases of the
+  same major version (package.json "overrides"): unzipper and uuid (under
+  exceljs), lodash, hono, @hono/node-server, valibot, cross-spawn, vite,
+  undici, ws, semver, fast-xml-parser. Prisma stays exactly on
+  8.0.0-rc.21 / orm-postgres 8.0.0-rc.16: `npm audit fix` would move it to a
+  dev build. What npm audit still lists (tar, glob, minimatch,
+  @hono/node-server 1.x, @prisma/dev, composer) is inside the Prisma CLI's
+  own tooling, used only to plan and run migrations, never by the deployed
+  app.
+- exceljs is loaded with Node's require (serverExternalPackages): unzipper
+  0.12.5 mentions the optional @aws-sdk/client-s3, which must not be bundled.
+- Every response carries security headers: a content security policy (only
+  the ERP's own scripts, styles, fonts and images; no framing by other
+  sites; forms post only to the ERP), HSTS, nosniff, X-Frame-Options DENY,
+  Referrer-Policy, Permissions-Policy (no camera, microphone, location,
+  payment, USB) and Cross-Origin-Opener-Policy. The X-Powered-By header is
+  off. API answers are Cache-Control: no-store.
+- proxy.js refuses any API POST / PUT / PATCH / DELETE that a browser sends
+  from another site (Origin or Sec-Fetch-Site), with 403, before it reaches
+  a route: a page elsewhere cannot act with a signed-in user's session.
+- Already in place and checked: every API route needs a session and its
+  permission; the session cookie is httpOnly, SameSite=Lax and Secure;
+  passwords are scrypt hashes; failed logins are rate-limited per email and
+  IP across instances; passwords cannot be changed in the ERP (D-063);
+  uploads are type- and content-checked, 5 MB at most, and served with
+  nosniff; unexpected errors return a generic message (details only in the
+  server log); one-time admin routes are removed and their token disabled.
