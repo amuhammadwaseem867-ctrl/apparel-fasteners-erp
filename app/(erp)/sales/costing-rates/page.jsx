@@ -8,6 +8,8 @@
  * them; every other month uses the general rates.
  * Aluminium zippers have their own section (D-095): teeth prices, packing
  * and, per gauge, chain, stops, pin boxes and sliders.
+ * "Fill from inventory" (D-097) puts the inventory's item prices into the
+ * form (stock-weighted average per gauge); nothing is saved until Save.
  */
 
 import Link from "next/link";
@@ -81,6 +83,37 @@ function RatesForm({ initial, editable, month, onSaved }) {
     ...current,
     gauges: current.gauges.map((gauge, at) => (at === index ? { ...gauge, [key]: event.target.value } : gauge)),
   }));
+  const [filling, setFilling] = useState(false);
+  const [filled, setFilled] = useState(null);
+
+  async function fillFromInventory() {
+    setFilling(true);
+    setMessage("");
+    try {
+      const suggestions = await apiRequest("/api/costing/rates/inventory");
+      const changes = [];
+      const label = (fields, key) => fields.find(([field]) => field === key)?.[1] ?? key;
+      // Worked out once from the form as it is, so the list of changes matches what is filled in.
+      const apply = (list, material, fields) => list.map((gauge) => {
+        const next = { ...gauge };
+        for (const item of suggestions.filter((entry) => entry.material === material && entry.gauge === String(Number(gauge.gauge)))) {
+          if (!(item.key in next)) continue;
+          changes.push({ gauge: gauge.gauge, material, name: label(fields, item.key), from: Number(gauge[item.key]), to: item.value, items: item.items, inStock: item.inStock });
+          next[item.key] = item.value;
+        }
+        return next;
+      });
+      const gauges = apply(rates.gauges, "Brass", GAUGE_FIELDS);
+      const aluminiumGauges = apply(rates.aluminiumGauges, "Aluminium", ALUMINIUM_GAUGE_FIELDS);
+      setRates((current) => ({ ...current, gauges, aluminiumGauges }));
+      setFilled(changes);
+    } catch (cause) {
+      setMessage(cause.message);
+    } finally {
+      setFilling(false);
+    }
+  }
+
   const setAluminiumGauge = (index, key) => (event) => setRates((current) => ({
     ...current,
     aluminiumGauges: current.aluminiumGauges.map((gauge, at) => (at === index ? { ...gauge, [key]: event.target.value } : gauge)),
@@ -114,6 +147,39 @@ function RatesForm({ initial, editable, month, onSaved }) {
 
   return (
     <form onSubmit={save}>
+      {editable && (
+        <section className="inv-card">
+          <div className="inv-card__header">
+            <h2>Rates from the inventory</h2>
+            <Button type="button" variant="secondary" loading={filling} onClick={fillFromInventory}>Fill from inventory</Button>
+          </div>
+          <p className="inv-field__hint" style={{ padding: "0 16px 14px" }}>
+            Puts the stock items&apos; prices into the form below: tape per kg, top stop, bottom stop, puller / slider and pin box sets, the average of each gauge&apos;s items weighted by the stock on hand. Aluminium items go to the aluminium zipper&apos;s rates. Check the numbers, then save; nothing changes until you do. Rates with no priced item in the inventory stay as they are.
+          </p>
+          {filled && (filled.length === 0 ? (
+            <p className="inv-state inv-state--note" role="status">No priced items for these gauges in the inventory: nothing was filled.</p>
+          ) : (
+            <div className="inv-table-wrap">
+              <table className="inv-table">
+                <thead><tr><th>Gauge</th><th>Zipper</th><th>Rate</th><th className="inv-num">Was</th><th className="inv-num">From inventory</th><th>Items averaged</th></tr></thead>
+                <tbody>
+                  {filled.map((row) => (
+                    <tr key={`${row.material}|${row.gauge}|${row.name}`}>
+                      <td data-label="Gauge">#{row.gauge}</td>
+                      <td data-label="Zipper">{row.material === "Aluminium" ? "Aluminium" : "Metal / brass"}</td>
+                      <td data-label="Rate">{row.name}</td>
+                      <td data-label="Was" className="inv-num">{row.from.toLocaleString("en-US", { maximumFractionDigits: 4 })}</td>
+                      <td data-label="From inventory" className="inv-num"><strong>{row.to.toLocaleString("en-US", { maximumFractionDigits: 4 })}</strong></td>
+                      <td data-label="Items averaged">{row.items}{row.inStock ? "" : " (none in stock: plain average)"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))}
+          {filled?.length > 0 && <p className="inv-state inv-state--note" role="status">Filled in below. Press {month ? `Save rates for ${monthLabel(month)}` : "Save general rates"} to use them.</p>}
+        </section>
+      )}
       <section className="inv-card">
         <div className="inv-card__header"><h2>Overall</h2></div>
         <div className="inv-dialog__grid" style={{ padding: 16 }}>

@@ -2165,3 +2165,23 @@ navigation.
   to a page with Previous / Next. Search and "Only items in stock" work
   within the section. The grand total row is still the whole section's;
   Download Excel still gives every section.
+
+
+## D-097 Costing rates filled from the inventory (2026-12-22)
+
+- Owner: "costing rates agar inventory se liye jayen" → "Button bana do".
+  Costing rates has "Fill from inventory": it puts the stock items' prices
+  into the form; nothing changes until the owner presses Save (general or
+  the month's rates), so saved costings keep their rates until
+  recalculated.
+- Per gauge (item size) the average price of active items, weighted by
+  stock on hand (a plain average when none is in stock): Tape → tape price
+  per kg; Top Stops → top stop; Bottom → bottom stop; Sliders → puller /
+  slider; Pin Box box + pin → pin box set (and the 2-way set). Items named
+  or made of aluminium fill the aluminium zipper's rates (D-095), the rest
+  the gauge's metal / brass rates. Unpriced items are left out; a rate
+  with no priced item is left as it was. The form lists each rate filled:
+  gauge, was, from inventory, items averaged.
+- Not in the inventory and so not filled: brass per kg, packing, wastage,
+  chain, dyeing, plating; pin boxes, chain rolls and 5 # tape have no
+  price in the 30-11-2026 stock report.
