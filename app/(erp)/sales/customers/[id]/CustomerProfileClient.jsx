@@ -49,7 +49,7 @@ function OpeningBalanceDialog({ customer, onClose, onDone }) {
           <div className="inv-field"><label htmlFor="ob-amount">Amount owed *</label><input id="ob-amount" type="number" step="0.01" min="0" required value={values.amount} onChange={set("amount")} /></div>
           <div className="inv-field"><label htmlFor="ob-date">As on date *</label><input id="ob-date" type="date" required value={values.date} onChange={set("date")} /></div>
         </div>
-        <div className="inv-field"><label htmlFor="ob-notes">Notes</label><input id="ob-notes" maxLength={500} value={values.notes} onChange={set("notes")} placeholder="e.g. from the old khata book" /></div>
+        <div className="inv-field"><label htmlFor="ob-notes">Notes</label><input id="ob-notes" maxLength={500} value={values.notes} onChange={set("notes")} placeholder="e.g. from the previous customer ledger" /></div>
         {error && <p className="inv-dialog__error" role="alert">{error}</p>}
         <div className="inv-dialog__actions">
           <Button variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button>
@@ -130,7 +130,7 @@ export default function CustomerProfileClient({ id }) {
       </header>
 
       <section className="inv-kpis" aria-label="Account">
-        <div className="inv-kpi"><span>Old balance</span><strong>{formatAmount(summary.oldBalance)}</strong><small>{summary.oldLines > 0 ? `old khata, ${summary.oldLines} lines` : customer.openingBalanceDate ? `as on ${day(customer.openingBalanceDate)}` : "before the ERP"}</small></div>
+        <div className="inv-kpi"><span>Old balance</span><strong>{formatAmount(summary.oldBalance)}</strong><small>{summary.oldLines > 0 ? `previous ledger, ${summary.oldLines} lines` : customer.openingBalanceDate ? `as on ${day(customer.openingBalanceDate)}` : "before the ERP"}</small></div>
         <div className="inv-kpi"><span>Invoiced</span><strong>{formatAmount(summary.invoiced)}</strong><small>{invoices.filter((row) => row.status === "ISSUED").length} approved invoices</small></div>
         <div className="inv-kpi"><span>Received</span><strong>{formatAmount(summary.received)}</strong><small>{Number(summary.onAccount) > 0 ? `${formatAmount(summary.onAccount)} on account` : "all payments"}</small></div>
         <div className={`inv-kpi ${Number(summary.balance) > 0 ? "inv-kpi--warning" : ""}`}><span>Balance due</span><strong>{balance(summary.balance)}</strong><small>from the ledger</small></div>

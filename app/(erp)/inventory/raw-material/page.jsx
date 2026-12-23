@@ -148,7 +148,7 @@ export default function RawMaterialPage() {
         ) : rows.length === 0 ? (
           <p className="inv-state">{search || category || stock ? "No items match these filters." : "No raw materials yet. Add the AF7 list above, or create an item."}</p>
         ) : (
-          <div className="inv-table-wrap">
+          <div className="inv-table-wrap inv-table-wrap--scroll">
             <table className="inv-table rm-table">
               <thead>
                 <tr>

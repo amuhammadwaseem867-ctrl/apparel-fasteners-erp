@@ -6,3 +6,5 @@
 .sr-section h2 small { margin-left: 8px; font-size: 12px; font-weight: 500; color: var(--inv-muted); }
 .sr-table tfoot td { font-weight: 700; border-top: 2px solid var(--inv-border, #d6dbe5); background: rgba(31, 42, 68, 0.05); }
 .sr-footnote { margin: 14px 0 0; padding: 0 18px 16px; font-size: 12px; color: var(--inv-muted); }
+/* D-101: the grand total stays in view at the bottom of a scrolling section. */
+.inv-table-wrap--scroll .sr-table tfoot td { position: sticky; bottom: 0; z-index: 1; background: #eef1f6; }

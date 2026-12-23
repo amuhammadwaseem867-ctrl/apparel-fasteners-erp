@@ -5,14 +5,13 @@
  * workbook, section by section (sliders, top & bottom, pin boxes, chain
  * rolls, the two tape libraries), each with its grand total, from the
  * live stock. Download Excel gives the same layout.
- * One section at a time, chosen with tabs like Raw material stock, its
- * rows 50 to a page (D-096).
+ * One section at a time, chosen with tabs like Raw material stock (D-096),
+ * all its rows in one scrolling list (D-101).
  */
 
 import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 
-import InventoryPager from "@/components/inventory/InventoryPager";
 import useApiData from "@/lib/inventory/useApiData";
 
 import "@/components/inventory/InventoryWorkspace.css";
@@ -21,7 +20,6 @@ import "./StockReport.css";
 const num = (value, digits = 3) => (value === null || value === undefined || value === "" ? "—" : Number(value).toLocaleString("en-US", { maximumFractionDigits: digits }));
 const money = (value) => (value ? Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—");
 const dash = (value) => value || "—";
-const PAGE_SIZE = 50;
 
 const COLUMNS = {
   pieces: [
@@ -54,7 +52,6 @@ export default function StockReportPage() {
   const [search, setSearch] = useState("");
   const [inStock, setInStock] = useState(true);
   const [chosen, setChosen] = useState("");
-  const [page, setPage] = useState(1);
 
   const all = data.data?.sections ?? [];
   // The first section until another tab is chosen.
@@ -64,11 +61,8 @@ export default function StockReportPage() {
     return (entry?.rows ?? []).filter((row) => (!inStock || row.quantity > 0)
       && (!term || [row.sku, row.name, row.logo, row.colour, row.shade, row.page, row.material].some((value) => String(value ?? "").toLowerCase().includes(term))));
   }, [entry, search, inStock]);
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  const current = Math.min(page, pages);
-  const shown = rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
   const inStockCount = (item) => item.rows.filter((row) => row.quantity > 0).length;
-  const choose = (title) => { setChosen(title); setPage(1); };
+  const choose = (title) => setChosen(title);
 
   return (
     <main className="inv-page">
@@ -96,10 +90,10 @@ export default function StockReportPage() {
         <div className="inv-toolbar">
           <div className="inv-field">
             <label htmlFor="sr-search">Search</label>
-            <input id="sr-search" type="search" value={search} placeholder="SKU, logo, colour, shade or page" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+            <input id="sr-search" type="search" value={search} placeholder="SKU, logo, colour, shade or page" onChange={(event) => setSearch(event.target.value)} />
           </div>
           <label className="sr-toggle">
-            <input type="checkbox" checked={inStock} onChange={(event) => { setInStock(event.target.checked); setPage(1); }} />
+            <input type="checkbox" checked={inStock} onChange={(event) => setInStock(event.target.checked)} />
             Only items in stock
           </label>
         </div>
@@ -113,17 +107,17 @@ export default function StockReportPage() {
         ) : (
           entry && (
             <section id="sr-current" className="sr-section" aria-label={entry.title}>
-              <h2>{entry.title} <small>{rows.length} items{pages > 1 ? ` · page ${current} of ${pages}` : ""}</small></h2>
+              <h2>{entry.title} <small>{rows.length} items</small></h2>
               {rows.length === 0 ? (
                 <p className="inv-state">No items match.</p>
               ) : (
-                <div className="inv-table-wrap">
+                <div className="inv-table-wrap inv-table-wrap--scroll">
                   <table className="inv-table sr-table">
                     <thead>
                       <tr>{COLUMNS[entry.kind].map(([name, , numeric]) => <th key={name} className={numeric ? "inv-num" : undefined}>{name}</th>)}</tr>
                     </thead>
                     <tbody>
-                      {shown.map((row) => (
+                      {rows.map((row) => (
                         <tr key={row.sku}>
                           {COLUMNS[entry.kind].map(([name, value, numeric]) => <td key={name} data-label={name} className={numeric ? "inv-num" : undefined}>{value(row)}</td>)}
                         </tr>
@@ -141,7 +135,6 @@ export default function StockReportPage() {
                   </table>
                 </div>
               )}
-              <InventoryPager page={current} hasMore={current < pages} onChange={(next) => { setPage(next); document.getElementById("sr-current")?.scrollIntoView({ block: "start" }); }} />
             </section>
           )
         )}

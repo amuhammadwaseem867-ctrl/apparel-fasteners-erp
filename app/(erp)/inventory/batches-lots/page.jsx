@@ -5,10 +5,11 @@ import { useState } from "react";
 
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
-import InventoryPager from "@/components/inventory/InventoryPager";
+import ListCount from "@/components/inventory/ListCount";
 import ItemPicker from "@/components/inventory/ItemPicker";
 import { apiRequest } from "@/lib/api/client";
 import useCurrentUser from "@/lib/auth/useCurrentUser";
+import useAllRows from "@/lib/inventory/useAllRows";
 import useApiData, { toQuery } from "@/lib/inventory/useApiData";
 
 import "@/components/inventory/InventoryWorkspace.css";
@@ -136,11 +137,11 @@ export default function BatchesLotsPage() {
   const { can } = useCurrentUser();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
   const [viewing, setViewing] = useState("");
-  const list = useApiData(`/api/inventory/batches${toQuery({ search, status, page, pageSize: 50 })}`);
-  const rows = list.data?.batches ?? [];
+  // One scrolling list, every batch loaded (D-101).
+  const list = useAllRows(`/api/inventory/batches${toQuery({ search, status })}`, "batches");
+  const rows = list.rows;
 
   return (
     <main className="inv-page">
@@ -154,11 +155,13 @@ export default function BatchesLotsPage() {
       </header>
       <section className="inv-card">
         <div className="inv-toolbar">
-          <div className="inv-field"><label htmlFor="bt-search">Search</label><input id="bt-search" type="search" placeholder="Batch, SKU, supplier lot, order or receipt" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></div>
-          <div className="inv-field"><label htmlFor="bt-status">Status</label><select id="bt-status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}><option value="">All</option><option value="ACTIVE">Active</option><option value="ON_HOLD">On hold</option><option value="RELEASED">Released</option><option value="REJECTED">Rejected</option><option value="CONSUMED">Consumed</option><option value="EXPIRED">Expired (not consumed)</option></select></div>
+          <div className="inv-field"><label htmlFor="bt-search">Search</label><input id="bt-search" type="search" placeholder="Batch, SKU, supplier lot, order or receipt" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+          <div className="inv-field"><label htmlFor="bt-status">Status</label><select id="bt-status" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All</option><option value="ACTIVE">Active</option><option value="ON_HOLD">On hold</option><option value="RELEASED">Released</option><option value="REJECTED">Rejected</option><option value="CONSUMED">Consumed</option><option value="EXPIRED">Expired (not consumed)</option></select></div>
         </div>
-        {list.error ? <p className="inv-state inv-state--error" role="alert">{list.error}</p> : !list.data ? <p className="inv-state" role="status">Loading batches…</p> : rows.length === 0 ? <p className="inv-state">No batches{search || status ? " match" : " registered yet"}.</p> : (
-          <div className="inv-table-wrap">
+        {list.error ? <p className="inv-state inv-state--error" role="alert">{list.error}</p> : list.loading && rows.length === 0 ? <p className="inv-state" role="status">Loading batches…</p> : rows.length === 0 ? <p className="inv-state">No batches{search || status ? " match" : " registered yet"}.</p> : (
+          <>
+          <ListCount count={rows.length} loading={list.loading} truncated={list.truncated} noun="batches" />
+          <div className="inv-table-wrap inv-table-wrap--scroll">
             <table className="inv-table">
               <thead><tr><th>Batch</th><th>Item</th><th>Source</th><th className="inv-num">Quantity</th><th>Dates</th><th>Status</th></tr></thead>
               <tbody>
@@ -175,8 +178,8 @@ export default function BatchesLotsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
-        <InventoryPager page={page} hasMore={list.data?.hasMore} onChange={setPage} disabled={list.loading} />
       </section>
       {creating && <NewBatchDialog onClose={() => setCreating(false)} onSaved={(batch) => { setCreating(false); list.reload(); setViewing(batch.id); }} />}
       {viewing && <BatchDetail key={viewing} id={viewing} onClose={() => setViewing("")} onChanged={() => list.reload()} />}

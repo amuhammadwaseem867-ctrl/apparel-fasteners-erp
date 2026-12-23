@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 
 import Button from "@/components/ui/Button";
-import InventoryPager from "@/components/inventory/InventoryPager";
+import ListCount from "@/components/inventory/ListCount";
 import StockDocumentDialog from "@/components/inventory/StockDocumentDialog";
+import useAllRows from "@/lib/inventory/useAllRows";
 import useApiData, { toQuery } from "@/lib/inventory/useApiData";
 import { STOCK_DOCUMENT_TYPES } from "@/server/inventory/stock-rules";
 
@@ -35,23 +36,21 @@ export default function DocumentsView({ eyebrow = "Inventory", title, descriptio
   const [type, setType] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
 
   const locations = useApiData("/api/inventory/locations?status=ACTIVE");
-  const documents = useApiData(`/api/inventory/documents${toQuery({
+  // One scrolling list, every document loaded (D-101).
+  const documents = useAllRows(`/api/inventory/documents${toQuery({
     documentType: type || types.join(","),
     search,
     dateFrom,
     dateTo,
-    page,
-    pageSize: 25,
-  })}`);
-  const rows = documents.data?.documents ?? [];
+  })}`, "documents");
+  const rows = documents.rows;
   const filtered = Boolean(search || type || dateFrom || dateTo);
 
   function reset(setter) {
-    return (event) => { setter(event.target.value); setPage(1); };
+    return (event) => setter(event.target.value);
   }
 
   return (
@@ -94,12 +93,14 @@ export default function DocumentsView({ eyebrow = "Inventory", title, descriptio
 
         {documents.error ? (
           <p className="inv-state inv-state--error" role="alert">{documents.error}</p>
-        ) : documents.loading && !documents.data ? (
+        ) : documents.loading && rows.length === 0 ? (
           <p className="inv-state" role="status">Loading documents…</p>
         ) : rows.length === 0 ? (
           <p className="inv-state">{filtered ? "No documents match these filters." : "Nothing has been posted yet."}</p>
         ) : (
-          <div className="inv-table-wrap">
+          <>
+          <ListCount count={rows.length} loading={documents.loading} truncated={documents.truncated} noun="documents" />
+          <div className="inv-table-wrap inv-table-wrap--scroll">
             <table className="inv-table" aria-busy={documents.loading}>
               <thead>
                 <tr>
@@ -130,8 +131,8 @@ export default function DocumentsView({ eyebrow = "Inventory", title, descriptio
               </tbody>
             </table>
           </div>
+          </>
         )}
-        <InventoryPager page={page} hasMore={documents.data?.hasMore} onChange={setPage} disabled={documents.loading} />
       </section>
 
       {creating && (

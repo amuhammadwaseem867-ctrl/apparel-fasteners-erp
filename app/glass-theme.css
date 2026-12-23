@@ -106,6 +106,12 @@ body .app-shell {
   backdrop-filter: blur(10px);
 }
 
+/* D-101: headings that stay in view over a scrolling list are solid, so rows do not show through. */
+.app-shell .inv-table-wrap--scroll .inv-table thead th,
+.app-shell .inv-table-wrap--scroll table thead th {
+  background: #f4f6fa;
+}
+
 .app-shell .inv-table tbody tr,
 .app-shell .app-shell__content table tbody tr {
   background: transparent;

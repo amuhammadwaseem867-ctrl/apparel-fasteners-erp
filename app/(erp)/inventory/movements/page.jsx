@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 
 import Button from "@/components/ui/Button";
-import InventoryPager from "@/components/inventory/InventoryPager";
+import ListCount from "@/components/inventory/ListCount";
 import { documentTypeLabel } from "@/components/inventory/DocumentsView";
-import useApiData, { toQuery } from "@/lib/inventory/useApiData";
+import useAllRows from "@/lib/inventory/useAllRows";
+import { toQuery } from "@/lib/inventory/useApiData";
 import { STOCK_DOCUMENT_TYPE_KEYS } from "@/server/inventory/stock-rules";
 
 import "@/components/inventory/InventoryWorkspace.css";
@@ -28,14 +29,15 @@ export default function MovementsPage() {
   const [documentType, setDocumentType] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
 
-  const movements = useApiData(`/api/inventory/movements${toQuery({ documentType, dateFrom, dateTo, page, pageSize: 50 })}`);
-  const rows = movements.data?.movements ?? [];
-  const filtered = Boolean(documentType || dateFrom || dateTo);
+  // One scrolling list, every movement loaded (D-101).
+  const movements = useAllRows(`/api/inventory/movements${toQuery({ documentType, dateFrom, dateTo, search })}`, "movements");
+  const rows = movements.rows;
+  const filtered = Boolean(documentType || dateFrom || dateTo || search);
 
   function change(setter) {
-    return (event) => { setter(event.target.value); setPage(1); };
+    return (event) => setter(event.target.value);
   }
 
   return (
@@ -50,6 +52,10 @@ export default function MovementsPage() {
 
       <section className="inv-card">
         <div className="inv-toolbar">
+          <div className="inv-field">
+            <label htmlFor="mv-search">Search</label>
+            <input id="mv-search" type="search" value={search} placeholder="SKU, item, location or document no." onChange={change(setSearch)} />
+          </div>
           <div className="inv-field">
             <label htmlFor="mv-type">Transaction type</label>
             <select id="mv-type" value={documentType} onChange={change(setDocumentType)}>
@@ -70,12 +76,14 @@ export default function MovementsPage() {
 
         {movements.error ? (
           <p className="inv-state inv-state--error" role="alert">{movements.error}</p>
-        ) : movements.loading && !movements.data ? (
+        ) : movements.loading && rows.length === 0 ? (
           <p className="inv-state" role="status">Loading movements…</p>
         ) : rows.length === 0 ? (
           <p className="inv-state">{filtered ? "No movements match these filters." : "No stock movements have been posted yet."}</p>
         ) : (
-          <div className="inv-table-wrap">
+          <>
+          <ListCount count={rows.length} loading={movements.loading} truncated={movements.truncated} noun="movements" />
+          <div className="inv-table-wrap inv-table-wrap--scroll">
             <table className="inv-table" aria-busy={movements.loading}>
               <thead>
                 <tr>
@@ -113,8 +121,8 @@ export default function MovementsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
-        <InventoryPager page={page} hasMore={movements.data?.hasMore} onChange={setPage} disabled={movements.loading} />
       </section>
     </main>
   );

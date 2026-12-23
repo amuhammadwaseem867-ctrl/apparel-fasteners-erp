@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 
 import Button from "@/components/ui/Button";
-import InventoryPager from "@/components/inventory/InventoryPager";
+import ListCount from "@/components/inventory/ListCount";
 import StockDocumentDialog from "@/components/inventory/StockDocumentDialog";
+import useAllRows from "@/lib/inventory/useAllRows";
 import useApiData, { toQuery } from "@/lib/inventory/useApiData";
 
 import "@/components/inventory/InventoryWorkspace.css";
@@ -33,13 +34,13 @@ export default function BalancesView({
   emptyText = "No stock has been posted yet. Use Receive to record the first goods receipt.",
 }) {
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState(null);
 
   const locations = useApiData("/api/inventory/locations?status=ACTIVE");
-  const balances = useApiData(`/api/inventory/balances${toQuery({ search, warehouseType, page, pageSize: 25 })}`);
+  // One scrolling list, every row loaded (D-101).
+  const balances = useAllRows(`/api/inventory/balances${toQuery({ search, warehouseType })}`, "balances");
 
-  const rows = balances.data?.balances ?? [];
+  const rows = balances.rows;
   // Reserved quantities are not part of the simple process; the column shows only when something is reserved.
   const showReserved = rows.some((row) => Number(row.reserved) !== 0);
 
@@ -72,8 +73,8 @@ export default function BalancesView({
               id="bal-search"
               type="search"
               value={search}
-              placeholder="SKU or item name"
-              onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+              placeholder="SKU, item name or location"
+              onChange={(event) => setSearch(event.target.value)}
             />
           </div>
           <Button variant="secondary" onClick={balances.reload} disabled={balances.loading}>
@@ -83,12 +84,14 @@ export default function BalancesView({
 
         {balances.error ? (
           <p className="inv-state inv-state--error" role="alert">{balances.error}</p>
-        ) : balances.loading && !balances.data ? (
+        ) : balances.loading && rows.length === 0 ? (
           <p className="inv-state" role="status">Loading stock…</p>
         ) : rows.length === 0 ? (
-          <p className="inv-state">{search || warehouseId ? "No stock matches these filters." : emptyText}</p>
+          <p className="inv-state">{search ? "No stock matches this search." : emptyText}</p>
         ) : (
-          <div className="inv-table-wrap">
+          <>
+          <ListCount count={rows.length} loading={balances.loading} truncated={balances.truncated} />
+          <div className="inv-table-wrap inv-table-wrap--scroll">
             <table className="inv-table" aria-busy={balances.loading}>
               <thead>
                 <tr>
@@ -121,8 +124,8 @@ export default function BalancesView({
               </tbody>
             </table>
           </div>
+          </>
         )}
-        <InventoryPager page={page} hasMore={balances.data?.hasMore} onChange={setPage} disabled={balances.loading} />
       </section>
 
       {dialog && (

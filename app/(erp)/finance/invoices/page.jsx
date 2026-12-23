@@ -85,7 +85,7 @@ export default function InvoicesPage() {
                     <td data-label="Order / shipment">{row.salesOrderNumber ? <>PO {row.salesOrderNumber}</> : "—"}</td>
                     <td data-label="Due">—</td>
                     <td data-label="Total" className="inv-num">{formatAmount(row.totalAmount)}</td>
-                    <td data-label="Outstanding" className="inv-num">—<small>in the khata</small></td>
+                    <td data-label="Outstanding" className="inv-num">—<small>{row.customerId ? <Link href={`/sales/customers/${row.customerId}`}>See customer ledger</Link> : "See customer ledger"}</small></td>
                     <td data-label="Status"><span className="inv-badge">{row.status === "ISSUED" ? "Issued" : TYPE_LABELS[row.invoiceType] ?? row.status}</span></td>
                     <td data-label="Download"><Link className="inv-link-button" href={`/print/invoice-archive/${row.id}`}>Print</Link></td>
                   </tr>

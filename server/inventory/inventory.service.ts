@@ -1172,6 +1172,20 @@ export async function listReservations(filters: ReservationQuery) {
   if (filters.status) {
     query = query.where({ status: filters.status });
   }
+  if (filters.search) {
+    // D-101: the item (SKU or name), the location, or the sales order number.
+    const like = `%${filters.search.toLowerCase()}%`;
+    const found = await tx0<{ id: string }>(db.raw.sql`
+      select r.id::text as id from erp_stock_reservations r
+      join erp_products p on p.id = r."productId"
+      join erp_storage_locations l on l.id = r."locationId"
+      left join erp_sales_orders o on o.id = r."salesOrderId"
+      where lower(p.sku || ' ' || p.name || ' ' || l.code || ' ' || l.name || ' ' || coalesce(o."orderNumber", '')) like ${like}
+      limit 20000
+    `.returnsRow({ id: "pg/text@1" }).build());
+    const ids = found.map((row) => row.id);
+    query = query.where((row) => row.id.in(ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]));
+  }
 
   const rows = await query
     .orderBy((row) => row.createdAt.desc())
@@ -1193,6 +1207,11 @@ export async function listReservations(filters: ReservationQuery) {
 }
 
 /* Queries                                                             */
+
+/* A read outside any transaction (search lookups, D-101). */
+async function tx0<T>(plan: unknown) {
+  return (await db.runtime().query(plan as never)) as unknown as T[];
+}
 
 async function enrichment(rows: Array<{ productId: string; locationId: string }>) {
   const productIds = [...new Set(rows.map((row) => row.productId))];
@@ -1266,10 +1285,17 @@ export async function listBalances(filters: BalanceQuery) {
       .select("id")
       .all();
     const ids = products.map((product) => product.id);
-    if (!ids.length) {
+    // D-101: a location's name or code finds its stock too.
+    const places = await db.orm.public.StorageLocation
+      .where((location) => or(location.code.ilike(pattern), location.name.ilike(pattern)))
+      .select("id")
+      .all();
+    const placeIds = places.map((location) => location.id);
+    if (!ids.length && !placeIds.length) {
       return { balances: [], page: filters.page, pageSize: filters.pageSize, hasMore: false };
     }
-    query = query.where((row) => row.productId.in(ids));
+    const none = ["00000000-0000-0000-0000-000000000000"];
+    query = query.where((row) => or(row.productId.in(ids.length ? ids : none), row.locationId.in(placeIds.length ? placeIds : none)));
   }
 
   const rows = await query
@@ -1406,6 +1432,20 @@ export async function listMovements(filters: MovementQuery) {
   }
   if (filters.dateTo) {
     query = query.where((row) => row.createdAt.lte(`${filters.dateTo}T23:59:59.999Z`));
+  }
+  if (filters.search) {
+    // D-101: the item (SKU or name), the location, or the document's number or reference.
+    const like = `%${filters.search.toLowerCase()}%`;
+    const found = await tx0<{ id: string }>(db.raw.sql`
+      select m.id::text as id from erp_stock_movements m
+      join erp_products p on p.id = m."productId"
+      join erp_storage_locations l on l.id = m."locationId"
+      join erp_stock_documents d on d.id = m."documentId"
+      where lower(p.sku || ' ' || p.name || ' ' || l.code || ' ' || l.name || ' ' || d."documentNumber" || ' ' || coalesce(d.reference, '')) like ${like}
+      order by m."createdAt" desc limit 20000
+    `.returnsRow({ id: "pg/text@1" }).build());
+    const ids = found.map((row) => row.id);
+    query = query.where((row) => row.id.in(ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]));
   }
 
   const rows = await query

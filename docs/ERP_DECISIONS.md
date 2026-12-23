@@ -2259,3 +2259,27 @@ navigation.
   top bar's search finds both.
 - Lists that pick an invoice to pay or credit (receipts, credit notes) are
   unchanged: they show ERP invoices only.
+
+
+## D-101 Inventory lists on one page, with search (2026-12-23)
+
+- Owner: "stock by movement ko page page na karo, aik hi page py, next aur
+  previous na ho, same for all, easy to scroll, search bhi". Every
+  inventory list is one page with no Next / Previous: Stock by location,
+  Finished goods, WIP, Movement history, Adjustments, Transfers, Stock
+  counts, Reservations, Batches & lots, Items and the Stock report (each
+  section whole). The page loads every row (100 a call, shown as they
+  arrive; at most 10,000, with a note to search or filter past that),
+  says how many rows there are, and the list scrolls inside its card with
+  its column headings kept in view (the stock report's grand total too).
+  On phones the page itself scrolls.
+- Search on every list: Movement history (item SKU or name, location,
+  document number or reference) and Reservations (item, location, sales
+  order number) have it now; Stock by location also finds a location by
+  name or code.
+- Fixed: Stock by location could fail with an empty result when nothing
+  was searched (it referred to a filter that does not exist).
+- Wording (owner: "khata ki jaga customer ledger ya koi professional
+  word"): the invoices list says "See customer ledger" (a link to the
+  customer) for an invoice from before the ERP; the customer page says
+  "previous ledger" for the old ledger's lines.

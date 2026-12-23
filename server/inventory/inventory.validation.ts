@@ -174,6 +174,8 @@ export const movementQuerySchema = z.object({
   productId: optionalUuidParam,
   locationId: optionalUuidParam,
   documentType: z.string().trim().max(40).default(""),
+  /* D-101: item (SKU or name), location, or document number / reference. */
+  search: z.string().trim().max(120).default(""),
   dateFrom: dateString.optional().or(z.literal("")),
   dateTo: dateString.optional().or(z.literal("")),
   page,
@@ -193,6 +195,8 @@ export const reservationQuerySchema = z.object({
   productId: optionalUuidParam,
   salesOrderId: optionalUuidParam,
   status: z.enum(["ACTIVE", "RELEASED", "CONSUMED", ""]).default(""),
+  /* D-101: item (SKU or name), location, or sales order number. */
+  search: z.string().trim().max(120).default(""),
   page,
   pageSize,
 });

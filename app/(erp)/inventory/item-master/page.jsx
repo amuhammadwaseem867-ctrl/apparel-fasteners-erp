@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import Button from "@/components/ui/Button";
-import InventoryPager from "@/components/inventory/InventoryPager";
+import ListCount from "@/components/inventory/ListCount";
+import useAllRows from "@/lib/inventory/useAllRows";
 import useApiData, { toQuery } from "@/lib/inventory/useApiData";
 import { apiRequest } from "@/lib/api/client";
 import { CATEGORY_LABELS, buildCatalog, matchesCatalogEntry } from "@/lib/inventory/catalog";
@@ -134,10 +135,10 @@ function ItemList() {
   const [category, setCategory] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const products = useApiData(`/api/products${toQuery({ search, status, category, page, pageSize: 25 })}`);
+  // One scrolling list, every item loaded (D-101).
+  const products = useAllRows(`/api/products${toQuery({ search, status, category })}`, "products");
   const categories = useApiData("/api/products/categories");
   const categoryList = (categories.data?.categories ?? []).filter((entry) => entry.products > 0);
   const summary = useApiData("/api/inventory/summary?include=items");
@@ -145,7 +146,7 @@ function ItemList() {
     () => new Map((summary.data?.items ?? []).map((item) => [item.productId, item])),
     [summary.data],
   );
-  const rows = products.data?.products ?? [];
+  const rows = products.rows;
 
   async function setArchived(item, archived) {
     if (busy) return;
@@ -171,7 +172,7 @@ function ItemList() {
         {[{ name: "", products: null }, ...categoryList].map((entry) => (
           <button key={entry.name || "all"} type="button" role="tab" aria-selected={category === entry.name}
             className={`inv-chip${category === entry.name ? " is-active" : ""}`}
-            onClick={() => { setCategory(entry.name); setPage(1); }}>
+            onClick={() => setCategory(entry.name)}>
             {entry.name || "All"}{entry.products !== null && <small>{entry.products}</small>}
           </button>
         ))}
@@ -179,11 +180,11 @@ function ItemList() {
       <div className="inv-toolbar">
         <div className="inv-field">
           <label htmlFor="im-search">Search</label>
-          <input id="im-search" type="search" value={search} placeholder="SKU, name, category or variant" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+          <input id="im-search" type="search" value={search} placeholder="SKU, name, category or variant" onChange={(event) => setSearch(event.target.value)} />
         </div>
         <div className="inv-field">
           <label htmlFor="im-status">Status</label>
-          <select id="im-status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
+          <select id="im-status" value={status} onChange={(event) => setStatus(event.target.value)}>
             <option value="">Active and inactive</option>
             <option value="ACTIVE">Active</option>
             <option value="INACTIVE">Inactive</option>
@@ -194,12 +195,14 @@ function ItemList() {
       {error && <p className="inv-state inv-state--error" role="alert">{error}</p>}
       {products.error ? (
         <p className="inv-state inv-state--error" role="alert">{products.error}</p>
-      ) : products.loading && !products.data ? (
+      ) : products.loading && rows.length === 0 ? (
         <p className="inv-state" role="status">Loading items…</p>
       ) : rows.length === 0 ? (
         <p className="inv-state">{search || status || category ? "No items match these filters." : "No items yet. Create one, or start from the required catalogue."}</p>
       ) : (
-        <div className="inv-table-wrap">
+        <>
+        <ListCount count={rows.length} loading={products.loading} truncated={products.truncated} noun="items" />
+        <div className="inv-table-wrap inv-table-wrap--scroll">
           <table className="inv-table">
             <thead>
               <tr>
@@ -238,8 +241,8 @@ function ItemList() {
             </tbody>
           </table>
         </div>
+        </>
       )}
-      <InventoryPager page={page} hasMore={products.data?.hasMore} onChange={setPage} disabled={products.loading} />
     </section>
   );
 }

@@ -149,7 +149,7 @@ export async function syncKhata(input: unknown, actorId: string, options: { dryR
             ), entry as (
               insert into erp_journal_entries (id, "entryNumber", "entryDate", description, "sourceType", "sourceId", "sourceEvent", status, "totalAmount", "idempotencyKey", "createdBy")
               select gen_random_uuid(), ${`JE-${year}-`} || lpad(n::text, 6, '0'), ${date},
-                ${`Customer old khata (updated ${today}): ${customer.name} ${balance > 0 ? "owes" : "paid in advance"} ${amount}`},
+                ${`Customer previous ledger (updated ${today}): ${customer.name} ${balance > 0 ? "owes" : "paid in advance"} ${amount}`},
                 'CustomerOpening', ${id}::uuid, 'IMPORT', 'POSTED', ${amount}::numeric, ${`je:CustomerOpening:${id}:IMPORT`}, ${actor}::uuid
               from seq returning id
             ), lines as (

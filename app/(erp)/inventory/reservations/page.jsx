@@ -5,9 +5,10 @@ import { useState } from "react";
 
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
-import InventoryPager from "@/components/inventory/InventoryPager";
+import ListCount from "@/components/inventory/ListCount";
 import ItemPicker from "@/components/inventory/ItemPicker";
 import LocationSelect from "@/components/inventory/LocationSelect";
+import useAllRows from "@/lib/inventory/useAllRows";
 import useApiData, { toQuery } from "@/lib/inventory/useApiData";
 import { apiRequest } from "@/lib/api/client";
 
@@ -95,13 +96,14 @@ function ReservationForm({ locations, onClose, onSaved }) {
 
 export default function ReservationsPage() {
   const [status, setStatus] = useState("ACTIVE");
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const locations = useApiData("/api/inventory/locations?status=ACTIVE");
-  const reservations = useApiData(`/api/inventory/reservations${toQuery({ status, page, pageSize: 25 })}`);
-  const rows = reservations.data?.reservations ?? [];
+  // One scrolling list, every reservation loaded (D-101).
+  const reservations = useAllRows(`/api/inventory/reservations${toQuery({ status, search })}`, "reservations");
+  const rows = reservations.rows;
 
   async function release(reservation) {
     if (busy) return;
@@ -139,8 +141,12 @@ export default function ReservationsPage() {
       <section className="inv-card">
         <div className="inv-toolbar">
           <div className="inv-field">
+            <label htmlFor="rsv-search">Search</label>
+            <input id="rsv-search" type="search" value={search} placeholder="SKU, item, location or order no." onChange={(event) => setSearch(event.target.value)} />
+          </div>
+          <div className="inv-field">
             <label htmlFor="rsv-status">Status</label>
-            <select id="rsv-status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
+            <select id="rsv-status" value={status} onChange={(event) => setStatus(event.target.value)}>
               <option value="">All</option>
               <option value="ACTIVE">Active</option>
               <option value="CONSUMED">Consumed</option>
@@ -150,12 +156,14 @@ export default function ReservationsPage() {
         </div>
         {reservations.error ? (
           <p className="inv-state inv-state--error" role="alert">{reservations.error}</p>
-        ) : reservations.loading && !reservations.data ? (
+        ) : reservations.loading && rows.length === 0 ? (
           <p className="inv-state" role="status">Loading reservations…</p>
         ) : rows.length === 0 ? (
-          <p className="inv-state">{status ? "No reservations with this status." : "No reservations yet."}</p>
+          <p className="inv-state">{search ? "No reservations match this search." : status ? "No reservations with this status." : "No reservations yet."}</p>
         ) : (
-          <div className="inv-table-wrap">
+          <>
+          <ListCount count={rows.length} loading={reservations.loading} truncated={reservations.truncated} noun="reservations" />
+          <div className="inv-table-wrap inv-table-wrap--scroll">
             <table className="inv-table">
               <thead>
                 <tr>
@@ -190,8 +198,8 @@ export default function ReservationsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
-        <InventoryPager page={page} hasMore={reservations.data?.hasMore} onChange={setPage} disabled={reservations.loading} />
       </section>
 
       {creating && (

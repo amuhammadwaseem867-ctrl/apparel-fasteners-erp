@@ -423,6 +423,30 @@
   overflow-x: auto;
 }
 
+/* D-101: a long list on one page scrolls inside its card, its column headings kept in view. */
+.inv-table-wrap--scroll {
+  max-height: calc(100vh - 230px);
+  min-height: 240px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.inv-table-wrap--scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  /* Solid, so the rows scrolling under the headings do not show through. */
+  background: #f4f6fa;
+  box-shadow: inset 0 -1px 0 var(--inv-row);
+}
+
+.inv-list-count {
+  margin: 0;
+  padding: 8px 16px;
+  color: var(--inv-muted);
+  font-size: 12px;
+}
+
 .inv-table {
   width: 100%;
   border-collapse: collapse;
@@ -892,6 +916,12 @@
 
   .inv-toolbar .inv-field {
     max-width: none;
+  }
+
+  /* On phones the page itself scrolls. */
+  .inv-table-wrap--scroll {
+    max-height: none;
+    overflow: visible;
   }
 
   /* Tables become stacked cards on phones. */
