@@ -16,7 +16,7 @@ const qty = (value) => Number(value).toLocaleString("en-US", { maximumFractionDi
 export default function ArchivedInvoicePrintClient({ id }) {
   const company = useCompany();
   const { data: doc, error } = useApiData(`/api/finance/invoice-archive/${encodeURIComponent(id)}`);
-  if (error) return <main className="print-doc print-doc--message"><p role="alert">{error}</p><Link href="/finance/invoice-archive">Back to the archive</Link></main>;
+  if (error) return <main className="print-doc print-doc--message"><p role="alert">{error}</p><Link href="/finance/invoices">Back to invoices</Link></main>;
   if (!doc) return <main className="print-doc print-doc--message"><p role="status">Loading…</p></main>;
   const priced = doc.lines.some((line) => line.amount !== "");
   const money = doc.currency === "USD" ? (value) => `$ ${n(value)}` : n;
@@ -27,7 +27,7 @@ export default function ArchivedInvoicePrintClient({ id }) {
   return (
     <main className="print-doc">
       <nav className="print-doc__toolbar" aria-label="Document actions">
-        <Link href="/finance/invoice-archive">Back to the archive</Link>
+        <Link href="/finance/invoices">Back to invoices</Link>
         <button type="button" onClick={() => window.print()}>Print</button>
       </nav>
       {/* Like the ERP invoices (D-085, D-086): one page; the header shows the number, the date is in the details. */}
@@ -89,7 +89,7 @@ export default function ArchivedInvoicePrintClient({ id }) {
             <div className="af7__signature"><strong>CUSTOMER ACKNOWLEDGEMENT</strong><span className="af7__sign-line">Signature</span></div>
           </div>
         </Af7Section>
-        {doc.notes && <p className="print-doc__no-print-note" style={{ whiteSpace: "pre-line", fontSize: 11 }}><strong>Archive notes:</strong> {doc.notes}</p>}
+        {doc.notes && <p className="print-doc__no-print-note" style={{ whiteSpace: "pre-line", fontSize: 11 }}><strong>Notes:</strong> {doc.notes}</p>}
       </Af7Page>
     </main>
   );

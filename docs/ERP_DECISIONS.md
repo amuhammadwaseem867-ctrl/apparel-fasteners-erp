@@ -2242,3 +2242,20 @@ navigation.
     says how much was left out.
 - Saved costings change only when recalculated (Costing history →
   Recalculate).
+
+
+## D-100 One invoices list, in sequence (2026-12-23)
+
+- Owner: "invoices before erp ko khatam karo aur sequence k sath rakho no
+  matter when erp came". Finance → Invoices lists every invoice in one
+  sequence, newest date first (then number): those made in the ERP and
+  the Aug–Dec 2026 invoices, proformas and order sheets kept from before
+  it (D-090). The "Before the ERP" tab and menu item are gone;
+  /finance/invoice-archive opens the invoices list.
+- An older invoice opens and prints as its document; it has no due date
+  or balance here (its payments are in the customer's khata, D-092), so the
+  Balance filters leave it out. Status: Issued (sales tax / non-sales tax),
+  Proforma invoice or Order sheet, which the Status filter can pick. The
+  top bar's search finds both.
+- Lists that pick an invoice to pay or credit (receipts, credit notes) are
+  unchanged: they show ERP invoices only.

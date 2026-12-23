@@ -1,8 +1,13 @@
 "use client";
 
-import Link from "next/link";
+/*
+ * Invoices: every invoice in one sequence by date and number (D-100),
+ * those made in the ERP and the Aug–Dec 2026 invoices kept from before it.
+ * An older one opens as its printed document; its payments are in the
+ * customer's khata, so it shows no balance here.
+ */
 
-import InvoiceTabs from "@/components/finance/InvoiceTabs";
+import Link from "next/link";
 import { useState } from "react";
 
 import InventoryPager from "@/components/inventory/InventoryPager";
@@ -11,12 +16,15 @@ import useApiData, { toQuery } from "@/lib/inventory/useApiData";
 
 import "@/components/inventory/InventoryWorkspace.css";
 
+/* The kinds of the invoices kept from before the ERP. */
+const TYPE_LABELS = { ...INVOICE_TYPE_LABELS, PROFORMA: "Proforma invoice", ORDER_SHEET: "Order sheet" };
+
 export default function InvoicesPage() {
   const [status, setStatus] = useState("");
   const [balance, setBalance] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const invoices = useApiData(`/api/finance/invoices${toQuery({ status, balance, search, page, pageSize: 25 })}`);
+  const invoices = useApiData(`/api/finance/invoices${toQuery({ status, balance, search, page, pageSize: 25, includeArchive: "true" })}`);
   const rows = invoices.data?.invoices ?? [];
 
   return (
@@ -25,14 +33,12 @@ export default function InvoicesPage() {
         <div>
           <p className="inv-header__eyebrow">Finance</p>
           <h1>Invoices</h1>
-          <p>Customer invoices for dispatched shipments. Issued invoices are never edited or deleted; they are corrected with credit notes.</p>
+          <p>Every invoice in order of date and number. Issued invoices are never edited or deleted; they are corrected with credit notes.</p>
         </div>
         <div className="inv-header__actions">
           <Link className="inv-link-button inv-link-button--primary" href="/finance/invoices/new">New invoice</Link>
         </div>
       </header>
-
-      <InvoiceTabs active="erp" />
 
       <section className="inv-card">
         <div className="inv-toolbar">
@@ -47,6 +53,8 @@ export default function InvoicesPage() {
               <option value="DRAFT">Draft</option>
               <option value="ISSUED">Issued</option>
               <option value="CANCELLED">Cancelled</option>
+              <option value="PROFORMA">Proforma</option>
+              <option value="ORDER_SHEET">Order sheet</option>
             </select>
           </div>
           <div className="inv-field">
@@ -70,7 +78,18 @@ export default function InvoicesPage() {
             <table className="inv-table">
               <thead><tr><th>Invoice</th><th>Customer</th><th>Order / shipment</th><th>Due</th><th className="inv-num">Total</th><th className="inv-num">Outstanding</th><th>Status</th><th>Download</th></tr></thead>
               <tbody>
-                {rows.map((row) => (
+                {rows.map((row) => (row.source === "ARCHIVE" ? (
+                  <tr key={row.id}>
+                    <td data-label="Invoice"><Link href={`/print/invoice-archive/${row.id}`}><strong>{row.invoiceNumber}</strong></Link><small>{row.invoiceDate} · {TYPE_LABELS[row.invoiceType] ?? row.invoiceType}</small></td>
+                    <td data-label="Customer">{row.customerName || "—"}</td>
+                    <td data-label="Order / shipment">{row.salesOrderNumber ? <>PO {row.salesOrderNumber}</> : "—"}</td>
+                    <td data-label="Due">—</td>
+                    <td data-label="Total" className="inv-num">{formatAmount(row.totalAmount)}</td>
+                    <td data-label="Outstanding" className="inv-num">—<small>in the khata</small></td>
+                    <td data-label="Status"><span className="inv-badge">{row.status === "ISSUED" ? "Issued" : TYPE_LABELS[row.invoiceType] ?? row.status}</span></td>
+                    <td data-label="Download"><Link className="inv-link-button" href={`/print/invoice-archive/${row.id}`}>Print</Link></td>
+                  </tr>
+                ) : (
                   <tr key={row.id}>
                     <td data-label="Invoice"><Link href={`/finance/invoices/${row.id}`}><strong>{row.invoiceNumber}</strong></Link><small>{row.invoiceDate} · {INVOICE_TYPE_LABELS[row.invoiceType] ?? row.invoiceType}</small></td>
                     <td data-label="Customer">{row.customerName}</td>
@@ -81,7 +100,7 @@ export default function InvoicesPage() {
                     <td data-label="Status"><InvoiceStatusBadge status={row.status} paymentStatus={row.paymentStatus} /></td>
                     <td data-label="Download"><a className="inv-link-button" href={`/api/finance/invoices/${row.id}/excel`} download title={`Download ${row.invoiceNumber} as Excel`}>Excel</a></td>
                   </tr>
-                ))}
+                )))}
               </tbody>
             </table>
           </div>

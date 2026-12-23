@@ -38,7 +38,6 @@ export const NAV_GROUPS = [
         children: [
           { label: "All invoices", href: "/finance/invoices" },
           { label: "New invoice", href: "/finance/invoices/new" },
-          { label: "Invoices before the ERP", href: "/finance/invoice-archive" },
           { label: "Payments received", href: "/finance/payments" },
           { label: "Customer balances", href: "/finance/receivables" },
           { label: "Customer ledgers", href: "/sales/customers" },

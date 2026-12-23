@@ -55,3 +55,19 @@ test("archive: import as written, replace by number, link the customer, list tot
   assert.equal(named.customerId, customer.id);
   assert.deepEqual(await counts(), before, "no ERP invoice, order, receipt, khata line or journal entry");
 });
+
+test("D-100: the invoices list shows archived invoices in the same date sequence, only when asked, never in balance filters", async () => {
+  const { listInvoices } = await import("../../server/finance/finance.service.ts");
+  const { invoiceQuerySchema } = await import("../../server/finance/finance.validation.ts");
+  const { importArchivedInvoices } = await import("../../server/finance/invoice-archive.service.ts");
+  const number = `SEQ-${Date.now().toString(36).toUpperCase()}`;
+  await importArchivedInvoices({ invoices: [{ number, kind: "SALES_TAX", date: "2026-09-02", customerName: "", subtotal: 100, taxTotal: 18, totalAmount: 118, lines: [{ description: "Zipper", unit: "Pcs", quantity: 1, rate: 100, amount: 100 }] }] }, randomUUID());
+  const list = (query) => listInvoices(invoiceQuerySchema.parse({ search: number, pageSize: 50, ...query }));
+  assert.equal((await list({})).invoices.length, 0, "not without includeArchive");
+  const [row] = (await list({ includeArchive: "true" })).invoices;
+  assert.deepEqual([row.invoiceNumber, row.source, row.status, row.invoiceDate, row.paymentStatus], [number, "ARCHIVE", "ISSUED", "2026-09-02", null]);
+  assert.equal((await list({ includeArchive: "true", balance: "paid" })).invoices.length, 0, "no balance of its own");
+  const all = (await listInvoices(invoiceQuerySchema.parse({ includeArchive: "true", pageSize: 100 }))).invoices;
+  const dates = all.map((item) => item.invoiceDate);
+  assert.deepEqual(dates, [...dates].sort().reverse(), "newest first, ERP and archive in one sequence");
+});

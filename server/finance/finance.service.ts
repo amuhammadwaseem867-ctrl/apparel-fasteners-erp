@@ -698,7 +698,7 @@ export async function getInvoice(id: string, today = new Date().toISOString().sl
 const INVOICE_COLUMNS = {
   id: "pg/text@1", invoiceNumber: "pg/text@1", invoiceType: "pg/text@1", invoiceDate: "pg/text@1", dueDate: "pg/text@1", status: "pg/text@1",
   totalAmount: "pg/text@1", credited: "pg/text@1", received: "pg/text@1", customerId: "pg/text@1", customerName: "pg/text@1",
-  salesOrderNumber: "pg/text@1", shipmentNumber: "pg/text@1",
+  salesOrderNumber: "pg/text@1", shipmentNumber: "pg/text@1", source: "pg/text@1",
 } as const;
 
 export async function listInvoices(filters: InvoiceQuery, today = new Date().toISOString().slice(0, 10)) {
@@ -709,22 +709,32 @@ export async function listInvoices(filters: InvoiceQuery, today = new Date().toI
         coalesce(cn.total, 0)::text as credited, coalesce(r.total, 0)::text as received,
         i."customerId"::text as "customerId", c.name as "customerName", so."orderNumber" as "salesOrderNumber",
         s."shipmentNumber", i."createdAt",
-        i."totalAmount" - coalesce(cn.total, 0) - coalesce(r.total, 0) as outstanding
+        i."totalAmount" - coalesce(cn.total, 0) - coalesce(r.total, 0) as outstanding, 'ERP' as source
       from erp_invoices i
       join erp_customers c on c.id = i."customerId"
       join erp_sales_orders so on so.id = i."salesOrderId"
       left join erp_shipments s on s.id = i."shipmentId"
       left join (select "invoiceId", sum("totalAmount") as total from erp_credit_notes group by "invoiceId") cn on cn."invoiceId" = i.id
       left join (select "invoiceId", sum(amount) as total from erp_customer_receipts where status = 'POSTED' group by "invoiceId") r on r."invoiceId" = i.id
+      union all
+      -- D-100: invoices made before the ERP (the archive), in the same sequence. Their payments are in the
+      -- customer's khata, so they carry no balance here.
+      select a.id::text, a.number, a.kind, a."documentDate", '', case when a.kind in ('SALES_TAX', 'NON_TAX') then 'ISSUED' else a.kind end,
+        a."totalAmount"::text, '0', '0', coalesce(a."customerId"::text, ''), coalesce(c.name, a."customerName", ''), coalesce(a."customerPo", ''),
+        '', a."createdAt", 0, 'ARCHIVE'
+      from erp_invoice_archive a left join erp_customers c on c.id = a."customerId"
+      where ${filters.includeArchive} = 'true'
     ) x
     where (${filters.status} = '' or x.status = ${filters.status})
       and (${filters.customerId ?? ""} = '' or x."customerId" = ${filters.customerId ?? ""})
+      and (${filters.balance} = '' or x.source = 'ERP')
       and (${filters.balance} <> 'open' or (x.status = 'ISSUED' and x.outstanding > 0))
       and (${filters.balance} <> 'overdue' or (x.status = 'ISSUED' and x.outstanding > 0 and x."dueDate" < ${today}))
       and (${filters.balance} <> 'paid' or (x.status = 'ISSUED' and x.outstanding <= 0))
       and (${filters.search} = '' or x."invoiceNumber" ilike ${pattern} or x."customerName" ilike ${pattern}
         or x."salesOrderNumber" ilike ${pattern} or x."shipmentNumber" ilike ${pattern})
-    order by x."createdAt" desc, x.id
+    -- One sequence by date and number, before and after the ERP alike (D-100).
+    order by x."invoiceDate" desc, x."invoiceNumber" desc, x.id
     limit ${filters.pageSize + 1} offset ${(filters.page - 1) * filters.pageSize}
   `.returnsRow(INVOICE_COLUMNS).build());
 
@@ -740,8 +750,8 @@ export async function listInvoices(filters: InvoiceQuery, today = new Date().toI
         credited,
         received,
         outstanding,
-        paymentStatus: row.status === "ISSUED" ? paymentStatus(total, credited, received) : null,
-        daysOverdue: row.status === "ISSUED" && compareMoney(outstanding, "0") > 0 ? daysOverdue(row.dueDate, today) : 0,
+        paymentStatus: row.status === "ISSUED" && row.source === "ERP" ? paymentStatus(total, credited, received) : null,
+        daysOverdue: row.status === "ISSUED" && row.source === "ERP" && compareMoney(outstanding, "0") > 0 ? daysOverdue(row.dueDate, today) : 0,
       };
     }),
     page: filters.page,

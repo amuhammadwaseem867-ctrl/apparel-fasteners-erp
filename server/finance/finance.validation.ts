@@ -111,6 +111,8 @@ export const invoiceQuerySchema = z.object({
   customerId: uuid.optional().or(z.literal("")),
   salesOrderId: uuid.optional().or(z.literal("")),
   search: z.string().trim().max(120).default(""),
+  /* D-100: the invoices list shows the archived (Aug–Dec 2026) invoices too, in one sequence. */
+  includeArchive: z.enum(["true", "false", ""]).default(""),
   page,
   pageSize,
 });
