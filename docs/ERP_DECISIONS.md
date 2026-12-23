@@ -2306,3 +2306,18 @@ navigation.
 - With the 30-11-2026 stock: #5 Man Slider 24.12, #5 DA Slider 11.74,
   4.5 SS Slider 3.45 a piece. Saved costings change when recalculated
   (Costing history → Recalculate).
+
+
+## D-103 AF-26-1165 is the sales tax invoice (2026-12-23)
+
+- Owner: "1165 invoice swap karo is se" (INV_AF-26-1165.xlsx). The archive
+  held AF-26-1165 as an order sheet without prices (D-090). It is now the
+  sales tax invoice: Designtex, 2026-10-20, PO 740013410, #4.5 Metal
+  Zipper closed end with brass logo puller, cotton tape, Antique Silver,
+  13 / 14 / 14.5 CM, 323 + 296 + 1,914 = 2,533 pcs at 50: 126,650 + GST
+  22,797 = 149,447. Still linked to Designtex.
+- Designtex's ledger already carried AF-26-1165 at 149,447 (D-092), so
+  the ledger and accounts are unchanged.
+- Done on live by a one-time route through the archive import (replaces a
+  document by its number, lines and all); the route was removed and the
+  token disabled.
