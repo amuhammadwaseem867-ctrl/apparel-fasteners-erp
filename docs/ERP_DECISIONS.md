@@ -2370,3 +2370,28 @@ navigation.
   customer's name, address and contact on top, a total row and the balance
   due (or in the customer's favour). GET /api/customers/[id]/ledger/excel
   (finance:view).
+
+
+## D-106 Updated customer ledger file (2026-12-23)
+
+- Owner: "purana ledger hata do aur ye add kardo ye updated hai"
+  (Customer_Ledger_Local-2026-AF-PAK.xlsx, 97 customers, 1,656 lines, every
+  sheet balancing). Asked which amount stands where the file and the
+  invoice differ: "File ki raqam". So the file's own amounts stand
+  (e.g. Lazianda AF-26-1189 130,991; IK Enterprises ZIP-26-520 66,938;
+  Asif Sb ZIP-26-498 200,000); only a line left blank (0) takes its
+  invoice's total (Ijaz AF-26-1164, Blue Stich AF-26-1202 / 1205, Mushtaq
+  ZIP-26-443, Noorain ZIP-26-449, Javeed ZIP-26-469); order sheets and the
+  two other-customer documents keep the file's amount, as in D-092.
+- Invoices made in the ERP are in the ledger from the ERP (D-104), so their
+  lines in the file were left out: Lazianda AF-26-0001 / 0002 / 0005 /
+  0006, Saleem & Sons ZIP-26-0004, Blue Stich AF-26-0007, Uniworth
+  AF7-26-003, and AR Jadoon INJ-25-043 (= AF7-26-0008, owner 2026-12-22).
+- Names matched to the ERP's as in D-092 (The Uniworth, Lazianda, Leather
+  Field); dates written as text read as day-month-year; the file's typos
+  fixed as before (Yarn Craft "20245", J TEX "4//2026", Hassan Sb's
+  dates in the reference column, AF-28-1206 read as AF-26-1206).
+- Done on live with syncKhata (D-092): 97 customers, 1,648 lines, 21
+  balances changed; the old ledger's receivable 28,913,461 → 25,489,224
+  (ERP invoices come on top). A second dry run changed nothing. The route
+  was removed and the token disabled.
