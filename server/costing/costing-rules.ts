@@ -103,7 +103,33 @@ export type CostingRates = {
   gauges: GaugeRates[];
   /* Aluminium zippers (D-095); missing on rates saved before it. */
   aluminium?: AluminiumRates;
+  /* Sliders in the inventory, for sliders sold alone (D-102): their kind and price. */
+  sliderPrices?: SliderPrice[];
 };
+
+/* A slider in stock: its gauge, the words that name its kind (DA, Man, SS ...) and its price (D-102). */
+export type SliderPrice = { gauge: string; aluminium: boolean; words: string[]; price: number; stock: number };
+
+/* The words that tell one kind of slider from another, in invoices and in the stock report. */
+const SLIDER_KINDS = ["da", "man", "ss", "thumb", "wire", "cad", "leone", "buraq", "pepe", "zara", "cloth", "yg"];
+export function sliderWords(text: string): string[] {
+  const tokens = text.toLowerCase().replace(/stainless(\s*steel)?/g, " ss ").split(/[^a-z0-9]+/);
+  return SLIDER_KINDS.filter((kind) => tokens.includes(kind));
+}
+
+/* A slider sold alone priced as the same kind in stock: stock-weighted average; null when no kind matches. */
+export function sliderPriceFor(productName: string, gauge: string, rates: CostingRates): number | null {
+  const words = sliderWords(productName);
+  if (!words.length) return null;
+  const aluminium = isAluminium(productName);
+  const matches = (rates.sliderPrices ?? []).filter((item) => item.gauge === gauge && item.aluminium === aluminium && item.price > 0
+    && words.every((word) => item.words.includes(word)));
+  if (!matches.length) return null;
+  const stock = matches.reduce((sum, item) => sum + Math.max(0, item.stock), 0);
+  return stock > 0
+    ? matches.reduce((sum, item) => sum + item.price * Math.max(0, item.stock), 0) / stock
+    : matches.reduce((sum, item) => sum + item.price, 0) / matches.length;
+}
 
 /* An aluminium gauge as it was costed before D-095: the brass zipper's parts, the old aluminium chain and teeth rates. */
 export function aluminiumFromBrass(g: GaugeRates): AluminiumGaugeRates {
@@ -273,6 +299,8 @@ export type CostedLine = CostingLineInput & {
   plated: boolean;
   /* Aluminium chain roll with plain (common) teeth rather than Y-cut (D-065). */
   plainTeeth?: boolean;
+  /* A slider sold alone priced as its own kind in stock (D-102). */
+  sliderPrice?: number;
 };
 
 export type CostItem = {
@@ -338,6 +366,7 @@ function costPart(line: CostingLineInput, part: "Tape" | "Slider" | "Pin", gauge
       ...line, gauge: useGauge, end: part, material: (part !== "Tape" && isAluminium(line.productName) ? "Aluminium" : "Brass") as CostedLine["material"], noSlider: true, chainSource: "full" as const,
       countUnit: (part === "Tape" ? "Kg" : "Pcs") as CostedLine["countUnit"], sizeCm: 0, cutCm: 0, meters: 0, rolls: 0,
       tapeKg, teethCm: 0, brassGramsPerZipper: 0, brassKg: 0, gapBrassKg: 0, plated: false,
+      ...(part === "Slider" ? { sliderPrice: sliderPriceFor(line.productName, useGauge, rates) ?? undefined } : {}),
     },
   };
 }
@@ -356,7 +385,8 @@ export function costLine(input: CostingLineInput, rates: CostingRates): { line?:
   // own buy price, "Slider sold alone per pc" (D-087); until that is set they stay not costed.
   if (part === "Slider") {
     const brass = gauge ? rates.gauges.find((item) => item.gauge === gauge) : undefined;
-    const sliderRate = !brass ? 0 : isAluminium(line.productName) ? aluminiumRatesFor(rates, brass).sliderPerPc : brass.sliderPerPc ?? 0;
+    const ownKind = gauge ? sliderPriceFor(line.productName, gauge, rates) : null;
+    const sliderRate = !brass ? 0 : ownKind ?? (isAluminium(line.productName) ? aluminiumRatesFor(rates, brass).sliderPerPc : brass.sliderPerPc ?? 0);
     if (!gauge) return skip("Slider sold alone with no gauge (#4.5, #5 ...) in the name: no slider price to cost it.");
     if (!(sliderRate > 0)) return skip(`Slider sold alone: set "Slider sold alone per pc" for ${isAluminium(line.productName) ? "aluminium " : ""}#${gauge} in Costing rates to cost it.`);
   }
@@ -458,7 +488,8 @@ export function costSection(lines: CostedLine[], rates: CostingRates): CostSecti
     const items = [end === "Tape"
       ? item("tape", "Tape", "Kg", tapeKg, 0, g.tapePricePerKg, pieces)
       : end === "Slider"
-        ? item("slider", "Slider (sold alone)", "Pcs", pieces, 0, parts.sliderPerPc, pieces)
+        // Each slider at its own kind's price when the stock has it (D-102), else the gauge's rate.
+        ? item("slider", "Slider (sold alone)", "Pcs", pieces, 0, pieces ? sum(lines, (line) => line.quantity * (line.sliderPrice ?? parts.sliderPerPc)) / pieces : parts.sliderPerPc, pieces)
         : item(twoWay ? "two-way-pin-box" : "pin-box", twoWay ? "Two-way pin box set" : "Pin box set", "Pcs", pieces, 0, twoWay ? parts.twoWayPinBoxSetPerPc : parts.pinBoxSetPerPc, pieces)];
     const totalExpense = sum(items, (row) => row.expense);
     return {

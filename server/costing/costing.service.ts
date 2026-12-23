@@ -13,6 +13,8 @@ import { AppError } from "../core/errors/app-error";
 import { allocateDocumentNumber } from "../inventory/inventory.service";
 import { getSalesOrder } from "../sales/sales.service";
 import { aluminiumFromBrass, DEFAULT_COSTING_RATES, costOrder, type CostingRates } from "./costing-rules";
+import { inventoryRateSuggestions, inventorySliderPrices, type RateSuggestion } from "./inventory-rates";
+import type { SliderPrice } from "./costing-rules";
 
 const KEY = "costing.rates";
 const rate = z.number().finite().min(0).max(100000000);
@@ -122,12 +124,63 @@ export async function deleteMonthRates(month: string, actorId: string) {
   return getCostingRates(wanted);
 }
 
-/* One rates lookup per month for a run of costings. */
+/*
+ * Rates left at 0 are taken from the inventory (D-102): tape per kg, top
+ * stop, bottom stop, puller / slider, slider sold alone and the pin box
+ * sets, per gauge, metal and aluminium, at the stock's FIFO rate (D-098).
+ * A rate that is set is never changed; dyeing, plating and the rest have
+ * no inventory price and stay as they are. The costing lists what it took.
+ */
+const FROM_INVENTORY: Record<string, string[]> = {
+  tapePricePerKg: ["tapePricePerKg"],
+  topStopPerPc: ["topStopPerPc"],
+  bottomStopPerPc: ["bottomStopPerPc"],
+  pullerPerPc: ["pullerPerPc", "sliderPerPc"],
+  pinBoxSetPerPc: ["pinBoxSetPerPc"],
+  twoWayPinBoxSetPerPc: ["twoWayPinBoxSetPerPc"],
+};
+
+export type InventoryFill = { gauge: string; material: "Brass" | "Aluminium"; key: string; value: number };
+
+export function fillZeroRates<T extends CostingRates>(rates: T, suggestions: RateSuggestion[]): T & { fromInventory: InventoryFill[] } {
+  const fromInventory: InventoryFill[] = [];
+  const fill = <G extends { gauge: string }>(gauge: G, material: "Brass" | "Aluminium"): G => {
+    const next = { ...gauge } as Record<string, unknown>;
+    for (const suggestion of suggestions.filter((item) => item.material === material && item.gauge === gauge.gauge)) {
+      for (const key of FROM_INVENTORY[suggestion.key] ?? []) {
+        if (key in next && Number(next[key] ?? 0) === 0 && suggestion.value > 0) {
+          next[key] = suggestion.value;
+          fromInventory.push({ gauge: gauge.gauge, material, key, value: suggestion.value });
+        }
+      }
+    }
+    return next as G;
+  };
+  return {
+    ...rates,
+    gauges: rates.gauges.map((gauge) => fill(gauge, "Brass")),
+    ...(rates.aluminium ? { aluminium: { ...rates.aluminium, gauges: rates.aluminium.gauges.map((gauge) => fill(gauge, "Aluminium")) } } : {}),
+    fromInventory,
+  };
+}
+
+/* The rates a costing uses: the month's (or general) rates, zeros taken from the inventory (D-102). */
+export async function costingRatesFor(month?: string | null, suggestions?: Promise<RateSuggestion[]>, sliders?: Promise<SliderPrice[]>) {
+  const [rates, found, sliderPrices] = await Promise.all([getCostingRates(month), suggestions ?? inventoryRateSuggestions(), sliders ?? inventorySliderPrices()]);
+  // Sliders sold alone are priced as their own kind in stock (DA, Man, SS ...) (D-102).
+  return { ...fillZeroRates(rates, found), sliderPrices };
+}
+
+/* One rates lookup per month for a run of costings; the inventory is read once. */
 function ratesByMonth() {
   const cache = new Map<string, Promise<LoadedRates>>();
+  let suggestions: Promise<RateSuggestion[]> | null = null;
+  let sliders: Promise<SliderPrice[]> | null = null;
   return (date: unknown) => {
     const month = monthOf(date) ?? "";
-    if (!cache.has(month)) cache.set(month, getCostingRates(month || null));
+    suggestions ??= inventoryRateSuggestions();
+    sliders ??= inventorySliderPrices();
+    if (!cache.has(month)) cache.set(month, costingRatesFor(month || null, suggestions, sliders));
     return cache.get(month)!;
   };
 }
@@ -183,7 +236,7 @@ export async function setCostingRates(value: unknown, actorId: string, month?: s
 /* The consumption and cost of one order, with its revenue (before sales tax) and profit. */
 export async function getOrderCosting(salesOrderId: string) {
   const order = await getSalesOrder(salesOrderId);
-  const rates = await getCostingRates(monthOf(order.orderDate));
+  const rates = await costingRatesFor(monthOf(order.orderDate));
   const revenue = Number(order.subtotal) - Number(order.discountTotal);
   const lines = order.lines.map((line, index) => ({
     lineNo: line.lineNo ?? index + 1,
@@ -235,7 +288,7 @@ export async function getQuickCosting(input: unknown) {
   const parsed = quickCostingSchema.safeParse(input);
   if (!parsed.success) throw new AppError("Quick costing validation failed.", { code: "VALIDATION_FAILED", status: 400, details: parsed.error.issues });
   const { customerName, reference, date, lines } = parsed.data;
-  const rates = await getCostingRates(monthOf(date));
+  const rates = await costingRatesFor(monthOf(date));
   const revenue = lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
   const costLines = lines.map((line, index) => ({
     lineNo: index + 1,
@@ -397,7 +450,7 @@ export async function updateCostingRecord(id: string, input: unknown, actorId: s
   let totals: { pieces: string; revenue: string; materialCost: string; profit: string; notCostedRevenue: string } | null = null;
   if (record.source === "INVOICE" && monthOf(documentDate) !== monthOf(record.documentDate)) {
     const invoice = savedInvoice({ recordNumber: record.recordNumber, reference: record.reference, documentDate, customerName }, record.data);
-    const costing = invoiceCosting(invoice, await getCostingRates(monthOf(documentDate)));
+    const costing = invoiceCosting(invoice, await costingRatesFor(monthOf(documentDate)));
     data = { ...record.data, ...costing.data, recordNumber: record.recordNumber, order: { ...costing.data.order, customerName: customerName || "—" } };
     totals = {
       pieces: String(costing.totals.pieces), revenue: money(costing.totals.revenue), materialCost: money(costing.totals.materialCost),

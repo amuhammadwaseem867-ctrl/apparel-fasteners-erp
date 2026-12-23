@@ -42,3 +42,16 @@ test("inventory rate suggestions: weighted by stock, aluminium apart, pin box se
   assert.equal(find("Brass", "tapePricePerKg").value, 400);
   assert.equal(find("Brass", "bottomStopPerPc"), undefined, "no priced bottom: nothing suggested");
 });
+
+test("D-102: rates left at 0 are taken from the inventory; rates that are set are not", async () => {
+  const { fillZeroRates } = await import("../../server/costing/costing.service.ts");
+  const { DEFAULT_COSTING_RATES } = await import("../../server/costing/costing-rules.ts");
+  const rates = { ...DEFAULT_COSTING_RATES, gauges: DEFAULT_COSTING_RATES.gauges.map((g) => (g.gauge === "5" ? { ...g, topStopPerPc: 0, sliderPerPc: 0, pullerPerPc: 31.4 } : g)) };
+  const filled = fillZeroRates(rates, [
+    { gauge: "5", material: "Brass", key: "topStopPerPc", value: 0.5, items: 3, inStock: true },
+    { gauge: "5", material: "Brass", key: "pullerPerPc", value: 13, items: 9, inStock: true },
+  ]);
+  const g5 = filled.gauges.find((g) => g.gauge === "5");
+  assert.deepEqual([g5.topStopPerPc, g5.sliderPerPc, g5.pullerPerPc], [0.5, 13, 31.4], "zeros filled, the set puller rate kept");
+  assert.deepEqual(filled.fromInventory.map((row) => row.key).sort(), ["sliderPerPc", "topStopPerPc"]);
+});

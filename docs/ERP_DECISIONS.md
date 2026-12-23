@@ -2283,3 +2283,26 @@ navigation.
   word"): the invoices list says "See customer ledger" (a link to the
   customer) for an invoice from before the ERP; the customer page says
   "previous ledger" for the old ledger's lines.
+
+
+## D-102 Zero costing rates taken from the inventory; sliders by kind (2026-12-23)
+
+- Owner: "costing me jo zero hai atleast wo to pick kary inventory se
+  prices", for the invoice costings with sliders sold alone.
+- When a costing is worked out (order costing, quick costing, invoice
+  costings, Recalculate), a rate left at 0 in Costing rates is taken from
+  the inventory at the stock's FIFO rate (D-098), per gauge, metal and
+  aluminium: tape per kg, top stop, bottom stop, puller / slider, slider
+  sold alone, pin box set and 2-way pin box set. A rate that is set is
+  never changed; dyeing, plating, brass, packing and wastage have no
+  inventory price and stay as set. Costing rates itself still shows the
+  saved rates ("Fill from inventory", D-097, saves them).
+- A slider sold alone is priced as the same kind in stock: the words that
+  name its kind (DA, Man, SS / Stainless Steel, Thumb, Wire, CAD, Leone,
+  Buraq, Pepe, Zara, Cloth, YG) must all be on the stock item of that
+  gauge; the stock-weighted average of those items is its price. A line
+  that names no kind ("#5 Sliders") takes the gauge's slider rate. A line
+  with no gauge ("Sliders") stays not costed, with the reason.
+- With the 30-11-2026 stock: #5 Man Slider 24.12, #5 DA Slider 11.74,
+  4.5 SS Slider 3.45 a piece. Saved costings change when recalculated
+  (Costing history → Recalculate).

@@ -261,3 +261,31 @@ test("D-099: a line that cannot be costed leaves its sale value out of the profi
   assert.equal(order.totals.leftOutRevenue, 5000);
   assert.equal(order.totals.profit, 15000 - order.totals.materialCost);
 });
+
+test("D-102: a slider sold alone takes its own kind's price from the stock (DA, Man, SS), else the gauge's rate", async () => {
+  const { sliderWords } = await import("../../server/costing/costing-rules.ts");
+  assert.deepEqual(sliderWords("4.5 YG Sliders Stainless Steel SS"), ["ss", "yg"]);
+  const rates = {
+    ...DEFAULT_COSTING_RATES,
+    gauges: DEFAULT_COSTING_RATES.gauges.map((g) => ({ ...g, sliderPerPc: g.gauge === "5" ? 13 : g.sliderPerPc })),
+    sliderPrices: [
+      { gauge: "5", aluminium: false, words: ["man"], price: 30, stock: 100 },
+      { gauge: "5", aluminium: false, words: ["da"], price: 10, stock: 300 },
+      { gauge: "5", aluminium: false, words: ["da"], price: 14, stock: 100 },
+      { gauge: "4.5", aluminium: false, words: ["ss", "yg"], price: 3.5, stock: 0 },
+    ],
+  };
+  const price = (productName) => {
+    const order = costOrder([{ lineNo: 1, productName, size: null, finish: null, quantity: 10 }], rates, 0);
+    return order.sections[0]?.items[0]?.unitPrice ?? order.skipped[0]?.reason;
+  };
+  assert.equal(price("#5 Man Slider"), 30);
+  assert.equal(price("#5 DA Slider"), 11, "(10 x 300 + 14 x 100) / 400");
+  assert.equal(price("4.5 SS Slider"), 3.5);
+  assert.equal(price("#5 Sliders"), 13, "no kind named: the gauge's slider rate");
+  const mixed = costOrder([
+    { lineNo: 1, productName: "#5 Man Slider", size: null, finish: null, quantity: 10 },
+    { lineNo: 2, productName: "#5 DA Slider", size: null, finish: null, quantity: 10 },
+  ], rates, 0);
+  assert.equal(mixed.totals.materialCost, 10 * 30 + 10 * 11, "each line at its own kind's price");
+});

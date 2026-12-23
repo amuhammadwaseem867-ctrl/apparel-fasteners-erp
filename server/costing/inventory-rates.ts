@@ -19,6 +19,7 @@
 
 import { db } from "../core/database/client";
 import { fifoByProduct } from "../inventory/fifo";
+import { sliderWords, type SliderPrice } from "./costing-rules";
 
 const T = "pg/text@1" as const;
 
@@ -46,6 +47,26 @@ function average(rows: Row[]) {
     ? priced.reduce((sum, row) => sum + Number(row.price) * Math.max(0, Number(row.stock)), 0) / stock
     : priced.reduce((sum, row) => sum + Number(row.price), 0) / priced.length;
   return { value: Number(value.toFixed(4)), items: priced.length, inStock: stock > 0 };
+}
+
+/* Every active slider in the inventory with its kind and FIFO price, for sliders sold alone (D-102). */
+export async function inventorySliderPrices(): Promise<SliderPrice[]> {
+  const found = (await db.runtime().query(db.raw.sql`
+    select p.id::text as id, p.name, coalesce(p.description, '') as section, coalesce(p.size, '') as size, coalesce(p.material, '') as material,
+      p."unitPrice"::text as price
+    from erp_products p where p.status = 'ACTIVE' and p.category = 'Sliders'
+  `.returnsRow({ id: T, name: T, section: T, size: T, material: T, price: T }).build())) as unknown as Array<Record<string, string>>;
+  const fifo = await fifoByProduct(found.map((row) => row.id));
+  return found.flatMap((row) => {
+    const gauge = gaugeOf(row.size, row.name);
+    const stock = fifo.get(row.id);
+    const price = stock && stock.onHand > 0 && stock.fifoRate > 0 ? stock.fifoRate : Number(row.price);
+    if (!gauge || !(price > 0)) return [];
+    return [{
+      gauge, aluminium: /alumin|almunium/i.test(`${row.name} ${row.material}`), price, stock: stock?.onHand ?? 0,
+      words: sliderWords(`${row.name} ${row.section} ${row.material}`),
+    }];
+  });
 }
 
 export async function inventoryRateSuggestions(): Promise<RateSuggestion[]> {
