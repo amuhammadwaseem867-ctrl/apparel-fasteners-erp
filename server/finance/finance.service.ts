@@ -18,7 +18,7 @@ import { AppError } from "../core/errors/app-error";
 import { findSqlQueryError } from "../core/errors/database-errors";
 import { normalizeDecimalString, subtractDecimalStrings, toPlainDecimalString } from "../core/utils/decimal";
 import { allocateDocumentNumber, type Tx } from "../inventory/inventory.service";
-import { postCreditNote, postCustomerReceipt, postInvoiceIssued, reverseCustomerReceipt } from "../ledger/postings";
+import { postCreditNote, postCustomerReceipt, reverseCustomerReceipt, syncInvoiceLedger } from "../ledger/postings";
 import {
   AGING_BUCKETS,
   addDays,
@@ -59,14 +59,22 @@ function isUnique(error: unknown, fragment: string) {
   return sqlError?.sqlState === "23505" && Boolean(sqlError.constraint?.includes(fragment));
 }
 
-/* Credited and received totals for one invoice (posted receipts only). */
+/*
+ * Credited and received totals for one invoice (posted receipts only), and
+ * what the customer ledger carries for it (D-104): the receivable its
+ * "Update customer ledger" postings left, and whether it was ever posted.
+ */
 async function balances(runner: Runner, invoiceId: string) {
-  const [row] = await rows<{ credited: string; received: string }>(runner, db.raw.sql`
+  const [row] = await rows<{ credited: string; received: string; ledger: string; inLedger: string }>(runner, db.raw.sql`
     select
       (select coalesce(sum("totalAmount"), 0) from erp_credit_notes where "invoiceId" = ${invoiceId}::uuid)::text as credited,
-      (select coalesce(sum(amount), 0) from erp_customer_receipts where "invoiceId" = ${invoiceId}::uuid and status = 'POSTED')::text as received
-  `.returnsRow({ credited: "pg/text@1", received: "pg/text@1" }).build());
-  return { credited: cash(row.credited), received: cash(row.received) };
+      (select coalesce(sum(amount), 0) from erp_customer_receipts where "invoiceId" = ${invoiceId}::uuid and status = 'POSTED')::text as received,
+      (select coalesce(sum(jl.debit - jl.credit), 0) from erp_journal_entries je join erp_journal_lines jl on jl."entryId" = je.id
+        join erp_ledger_accounts la on la.id = jl."accountId"
+        where je."sourceType" = 'Invoice' and je."sourceId" = ${invoiceId}::uuid and la."systemKey" = 'AR')::text as ledger,
+      exists (select 1 from erp_journal_entries je where je."sourceType" = 'Invoice' and je."sourceId" = ${invoiceId}::uuid)::text as "inLedger"
+  `.returnsRow({ credited: "pg/text@1", received: "pg/text@1", ledger: "pg/text@1", inLedger: "pg/text@1" }).build());
+  return { credited: cash(row.credited), received: cash(row.received), ledgerAmount: cash(row.ledger), inLedger: row.inLedger === "true" };
 }
 
 async function lockInvoice(tx: Tx, invoiceId: string) {
@@ -77,7 +85,12 @@ async function lockInvoice(tx: Tx, invoiceId: string) {
   if (row.status !== "ISSUED") {
     throw new AppError(`The invoice is ${row.status.toLowerCase()}; only issued invoices can be credited or paid.`, { code: "INVOICE_NOT_ISSUED", status: 409 });
   }
-  return { total: cash(row.total), ...(await balances(tx, invoiceId)) };
+  const balance = await balances(tx, invoiceId);
+  // D-104: money is received or credited against what the customer ledger carries for the invoice.
+  if (!balance.inLedger) {
+    throw new AppError("This invoice is not in the customer ledger yet: press Update customer ledger first.", { code: "INVOICE_NOT_IN_LEDGER", status: 409 });
+  }
+  return { total: balance.ledgerAmount, credited: balance.credited, received: balance.received };
 }
 
 /* Invoices                                                            */
@@ -261,13 +274,30 @@ function invoiceLinesFor(orderLines: OrderLineForInvoice[], taxPercent: number) 
   });
 }
 
-/* Edits a draft invoice made first: its order sheet and its lines change together. */
+/*
+ * Edits an invoice made first: its order sheet and its lines change together.
+ * A confirmed (issued) one can be edited too (D-104), as long as its order has
+ * not gone on to production, packing or dispatch and the new total is not
+ * below what was already credited and received; the customer ledger keeps
+ * the amount it was given until "Update customer ledger" is pressed again.
+ */
 export async function updateManualInvoice(id: string, input: ManualInvoiceInput, actorId: string) {
   if (!UUID.test(id)) invoiceNotFound();
   const invoice = await db.orm.public.Invoice.where({ id }).first();
   if (!invoice) invoiceNotFound();
-  if (invoice.shipmentId || invoice.status !== "DRAFT") {
-    throw new AppError("Only a draft invoice can be edited.", { code: "INVOICE_STATUS_CONFLICT", status: 409 });
+  if (invoice.shipmentId || (invoice.status !== "DRAFT" && invoice.status !== "ISSUED")) {
+    throw new AppError(invoice.shipmentId ? "An invoice for a dispatched shipment cannot be edited; use a credit note." : "A cancelled invoice cannot be edited.", { code: "INVOICE_STATUS_CONFLICT", status: 409 });
+  }
+  const issued = invoice.status === "ISSUED";
+  if (issued) {
+    const [downstream] = await rows<{ n: string }>(db.runtime(), db.raw.sql`
+      select ((select count(*) from erp_production_orders p where p."salesOrderId" = ${invoice.salesOrderId}::uuid)
+        + (select count(*) from erp_shipments s where s."salesOrderId" = ${invoice.salesOrderId}::uuid and s.status <> 'CANCELLED')
+        + (select count(*) from erp_packing_lists k where k."salesOrderId" = ${invoice.salesOrderId}::uuid))::text as n
+    `.returnsRow({ n: "pg/text@1" }).build());
+    if (Number(downstream.n) > 0) {
+      throw new AppError("This invoice's order is already in production, packing or dispatch: its lines can no longer change. Use a credit note.", { code: "INVOICE_ORDER_IN_PROGRESS", status: 409 });
+    }
   }
   const taxPercent = input.invoiceType === "NON_TAX" ? 0 : SALES_TAX_PERCENT;
   const current = await getSalesOrder(invoice.salesOrderId);
@@ -275,13 +305,20 @@ export async function updateManualInvoice(id: string, input: ManualInvoiceInput,
     ...input.sheet,
     orderNumber: current.orderNumber,
     lines: input.sheet.lines.map((line) => ({ ...line, taxPercent })),
-  }, actorId);
+  }, actorId, { allowApproved: issued });
   const lines = invoiceLinesFor(order.lines, taxPercent);
   const totals = sumAmounts(lines);
 
   await db.transaction(async (tx) => {
     const locked = await rows<{ status: string }>(tx, db.raw.sql`select status from erp_invoices where id = ${id}::uuid for update`.returnsRow({ status: "pg/text@1" }).build());
-    if (locked[0]?.status !== "DRAFT") throw new AppError("Only a draft invoice can be edited.", { code: "INVOICE_STATUS_CONFLICT", status: 409 });
+    if (locked[0]?.status !== invoice.status) throw new AppError("The invoice changed while it was being edited; open it again.", { code: "INVOICE_STATUS_CONFLICT", status: 409 });
+    if (issued) {
+      const paid = await balances(tx, id);
+      const settled = addMoney(paid.credited, paid.received);
+      if (compareMoney(totals.lineTotal, settled) < 0) {
+        throw new AppError(`The new total, ${totals.lineTotal}, is less than what was already credited and received (${settled}).`, { code: "INVOICE_BELOW_SETTLED", status: 409 });
+      }
+    }
     await tx.orm.public.InvoiceLine.where({ invoiceId: id }).deleteAll();
     for (const line of lines) await tx.orm.public.InvoiceLine.create({ invoiceId: id, ...line });
     await tx.orm.public.Invoice.where({ id }).update({
@@ -307,6 +344,29 @@ async function followOrder(id: string, action: "issue" | "cancel", actorId: stri
   const order = await getSalesOrder(invoice.salesOrderId);
   if (order.status !== "DRAFT") return;
   await changeSalesOrderStatus(order.id, action === "issue" ? "approve" : "cancel", actorId);
+}
+
+/*
+ * "Update customer ledger" (D-104): puts an issued invoice into the customer
+ * ledger and the accounts at its current amounts, or brings them up to date
+ * after the invoice was edited.
+ */
+export async function updateInvoiceLedger(id: string, actorId: string) {
+  if (!UUID.test(id)) invoiceNotFound();
+  await db.transaction(async (tx) => {
+    const [row] = await rows<{ status: string; invoiceNumber: string }>(tx, db.raw.sql`
+      select status, "invoiceNumber" from erp_invoices where id = ${id}::uuid for update
+    `.returnsRow({ status: "pg/text@1", invoiceNumber: "pg/text@1" }).build());
+    if (!row) invoiceNotFound();
+    if (row.status !== "ISSUED") {
+      throw new AppError("Confirm (issue) the invoice first; only a confirmed invoice goes into the customer ledger.", { code: "INVOICE_NOT_ISSUED", status: 409 });
+    }
+    const result = await syncInvoiceLedger(tx, id, actorId);
+    if (result.changed) {
+      await recordAuditEvent({ actorId, action: "INVOICE_LEDGER_UPDATED", entityType: "Invoice", entityId: id, metadata: { invoiceNumber: row.invoiceNumber, first: result.first } }, tx);
+    }
+  });
+  return getInvoice(id);
 }
 
 export async function changeInvoice(id: string, action: "issue" | "cancel", reason: string, actorId: string) {
@@ -336,7 +396,7 @@ export async function changeInvoice(id: string, action: "issue" | "cancel", reas
       );
     }
 
-    if (action === "issue") await postInvoiceIssued(tx, id, actorId);
+    // D-104: issuing confirms the invoice; it goes into the customer ledger with "Update customer ledger".
     await recordAuditEvent({
       actorId,
       action: action === "issue" ? "INVOICE_ISSUED" : "INVOICE_CANCELLED",
@@ -644,7 +704,8 @@ export async function getInvoice(id: string, today = new Date().toISOString().sl
     ? await db.orm.public.SalesOrderLine.where((line) => line.id.in(orderLineIds)).all()
     : [];
   const total = cash(invoice.totalAmount);
-  const outstanding = outstandingAmount(total, balance.credited, balance.received);
+  // D-104: what is owed is what the customer ledger carries, less credits and payments.
+  const outstanding = balance.inLedger ? outstandingAmount(balance.ledgerAmount, balance.credited, balance.received) : "0.00";
 
   return {
     ...invoice,
@@ -665,7 +726,11 @@ export async function getInvoice(id: string, today = new Date().toISOString().sl
     credited: balance.credited,
     received: balance.received,
     outstanding,
-    paymentStatus: invoice.status === "ISSUED" ? paymentStatus(total, balance.credited, balance.received) : null,
+    // D-104: in the customer ledger, at what amount; out of date when the invoice was edited after.
+    inLedger: balance.inLedger,
+    ledgerAmount: balance.ledgerAmount,
+    ledgerUpToDate: balance.inLedger && compareMoney(balance.ledgerAmount, total) === 0,
+    paymentStatus: invoice.status === "ISSUED" && balance.inLedger ? paymentStatus(balance.ledgerAmount, balance.credited, balance.received) : null,
     daysOverdue: invoice.status === "ISSUED" && compareMoney(outstanding, "0") > 0 ? daysOverdue(invoice.dueDate, today) : 0,
     lines: lines.map((line) => ({
       ...line,
@@ -698,7 +763,7 @@ export async function getInvoice(id: string, today = new Date().toISOString().sl
 const INVOICE_COLUMNS = {
   id: "pg/text@1", invoiceNumber: "pg/text@1", invoiceType: "pg/text@1", invoiceDate: "pg/text@1", dueDate: "pg/text@1", status: "pg/text@1",
   totalAmount: "pg/text@1", credited: "pg/text@1", received: "pg/text@1", customerId: "pg/text@1", customerName: "pg/text@1",
-  salesOrderNumber: "pg/text@1", shipmentNumber: "pg/text@1", source: "pg/text@1",
+  salesOrderNumber: "pg/text@1", shipmentNumber: "pg/text@1", source: "pg/text@1", inLedger: "pg/text@1", ledgerAmount: "pg/text@1",
 } as const;
 
 export async function listInvoices(filters: InvoiceQuery, today = new Date().toISOString().slice(0, 10)) {
@@ -709,8 +774,11 @@ export async function listInvoices(filters: InvoiceQuery, today = new Date().toI
         coalesce(cn.total, 0)::text as credited, coalesce(r.total, 0)::text as received,
         i."customerId"::text as "customerId", c.name as "customerName", so."orderNumber" as "salesOrderNumber",
         s."shipmentNumber", i."createdAt",
-        i."totalAmount" - coalesce(cn.total, 0) - coalesce(r.total, 0) as outstanding, 'ERP' as source
+        -- D-104: owed is what the customer ledger carries for the invoice, less credits and payments.
+        coalesce(p.amount, 0) - coalesce(cn.total, 0) - coalesce(r.total, 0) as outstanding, 'ERP' as source,
+        (p.id is not null)::text as "inLedger", coalesce(p.amount, 0)::text as "ledgerAmount"
       from erp_invoices i
+      left join (select je."sourceId" as id, sum(jl.debit - jl.credit) as amount from erp_journal_entries je join erp_journal_lines jl on jl."entryId" = je.id join erp_ledger_accounts la on la.id = jl."accountId" where je."sourceType" = 'Invoice' and la."systemKey" = 'AR' group by je."sourceId") p on p.id = i.id
       join erp_customers c on c.id = i."customerId"
       join erp_sales_orders so on so.id = i."salesOrderId"
       left join erp_shipments s on s.id = i."shipmentId"
@@ -721,13 +789,13 @@ export async function listInvoices(filters: InvoiceQuery, today = new Date().toI
       -- customer's khata, so they carry no balance here.
       select a.id::text, a.number, a.kind, a."documentDate", '', case when a.kind in ('SALES_TAX', 'NON_TAX') then 'ISSUED' else a.kind end,
         a."totalAmount"::text, '0', '0', coalesce(a."customerId"::text, ''), coalesce(c.name, a."customerName", ''), coalesce(a."customerPo", ''),
-        '', a."createdAt", 0, 'ARCHIVE'
+        '', a."createdAt", 0, 'ARCHIVE', 'false', '0'
       from erp_invoice_archive a left join erp_customers c on c.id = a."customerId"
       where ${filters.includeArchive} = 'true'
     ) x
     where (${filters.status} = '' or x.status = ${filters.status})
       and (${filters.customerId ?? ""} = '' or x."customerId" = ${filters.customerId ?? ""})
-      and (${filters.balance} = '' or x.source = 'ERP')
+      and (${filters.balance} = '' or (x.source = 'ERP' and x."inLedger" = 'true'))
       and (${filters.balance} <> 'open' or (x.status = 'ISSUED' and x.outstanding > 0))
       and (${filters.balance} <> 'overdue' or (x.status = 'ISSUED' and x.outstanding > 0 and x."dueDate" < ${today}))
       and (${filters.balance} <> 'paid' or (x.status = 'ISSUED' and x.outstanding <= 0))
@@ -743,14 +811,17 @@ export async function listInvoices(filters: InvoiceQuery, today = new Date().toI
       const total = cash(row.totalAmount);
       const credited = cash(row.credited);
       const received = cash(row.received);
-      const outstanding = outstandingAmount(total, credited, received);
+      const inLedger = row.inLedger === "true";
+      const outstanding = inLedger ? outstandingAmount(cash(row.ledgerAmount), credited, received) : "0.00";
       return {
         ...row,
         totalAmount: total,
         credited,
         received,
         outstanding,
-        paymentStatus: row.status === "ISSUED" && row.source === "ERP" ? paymentStatus(total, credited, received) : null,
+        inLedger,
+        ledgerUpToDate: inLedger && compareMoney(cash(row.ledgerAmount), total) === 0,
+        paymentStatus: row.status === "ISSUED" && row.source === "ERP" && inLedger ? paymentStatus(cash(row.ledgerAmount), credited, received) : null,
         daysOverdue: row.status === "ISSUED" && row.source === "ERP" && compareMoney(outstanding, "0") > 0 ? daysOverdue(row.dueDate, today) : 0,
       };
     }),
@@ -765,12 +836,14 @@ export async function listInvoices(filters: InvoiceQuery, today = new Date().toI
 export async function getReceivables(today = new Date().toISOString().slice(0, 10)) {
   const dues = await rows<{ customerId: string; customerName: string; dueDate: string; outstanding: string }>(db.runtime(), db.raw.sql`
     select i."customerId"::text as "customerId", c.name as "customerName", i."dueDate",
-      (i."totalAmount" - coalesce(cn.total, 0) - coalesce(r.total, 0))::text as outstanding
+      (p.amount - coalesce(cn.total, 0) - coalesce(r.total, 0))::text as outstanding
     from erp_invoices i
     join erp_customers c on c.id = i."customerId"
+    -- D-104: only what the customer ledger carries.
+    join (select je."sourceId" as id, sum(jl.debit - jl.credit) as amount from erp_journal_entries je join erp_journal_lines jl on jl."entryId" = je.id join erp_ledger_accounts la on la.id = jl."accountId" where je."sourceType" = 'Invoice' and la."systemKey" = 'AR' group by je."sourceId") p on p.id = i.id
     left join (select "invoiceId", sum("totalAmount") as total from erp_credit_notes group by "invoiceId") cn on cn."invoiceId" = i.id
     left join (select "invoiceId", sum(amount) as total from erp_customer_receipts where status = 'POSTED' group by "invoiceId") r on r."invoiceId" = i.id
-    where i.status = 'ISSUED' and i."totalAmount" - coalesce(cn.total, 0) - coalesce(r.total, 0) > 0
+    where i.status = 'ISSUED' and p.amount - coalesce(cn.total, 0) - coalesce(r.total, 0) > 0
     union all
     select c.id::text, c.name, coalesce(c."openingBalanceDate", '1900-01-01'), c."openingBalance"::text
     from erp_customers c where c."openingBalance" > 0

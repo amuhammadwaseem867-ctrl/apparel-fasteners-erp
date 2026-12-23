@@ -114,6 +114,6 @@ export async function createOrderFromSheet(input: OrderSheetInput, actorId: stri
   return createSalesOrder(await toSalesOrderInput(input, actorId), actorId);
 }
 
-export async function updateOrderFromSheet(id: string, input: OrderSheetInput, actorId: string) {
-  return updateSalesOrder(id, await toSalesOrderInput(input, actorId), actorId);
+export async function updateOrderFromSheet(id: string, input: OrderSheetInput, actorId: string, options: { allowApproved?: boolean } = {}) {
+  return updateSalesOrder(id, await toSalesOrderInput(input, actorId), actorId, options);
 }

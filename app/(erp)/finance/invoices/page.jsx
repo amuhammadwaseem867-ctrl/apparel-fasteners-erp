@@ -96,7 +96,11 @@ export default function InvoicesPage() {
                     <td data-label="Order / shipment">{row.salesOrderNumber}<small>{row.shipmentNumber}</small></td>
                     <td data-label="Due">{row.dueDate}{row.daysOverdue > 0 && <small className="inv-neg">{row.daysOverdue} days overdue</small>}</td>
                     <td data-label="Total" className="inv-num">{formatAmount(row.totalAmount)}</td>
-                    <td data-label="Outstanding" className="inv-num">{row.status === "ISSUED" ? formatAmount(row.outstanding) : "—"}</td>
+                    <td data-label="Outstanding" className="inv-num">
+                      {row.status === "ISSUED" && row.inLedger ? formatAmount(row.outstanding) : "—"}
+                      {row.status === "ISSUED" && !row.inLedger && <small className="inv-neg">not in customer ledger</small>}
+                      {row.status === "ISSUED" && row.inLedger && !row.ledgerUpToDate && <small className="inv-neg">ledger out of date</small>}
+                    </td>
                     <td data-label="Status"><InvoiceStatusBadge status={row.status} paymentStatus={row.paymentStatus} /></td>
                     <td data-label="Download"><a className="inv-link-button" href={`/api/finance/invoices/${row.id}/excel`} download title={`Download ${row.invoiceNumber} as Excel`}>Excel</a></td>
                   </tr>

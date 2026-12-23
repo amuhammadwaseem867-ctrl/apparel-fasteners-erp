@@ -90,7 +90,7 @@ export default function InvoiceClient({ id }) {
   async function act(action) {
     if (busy) return;
     let reason = "";
-    if (action === "issue" && !window.confirm("Approve this invoice? The order goes to Orders, ready for production. An approved invoice cannot be edited; corrections need a credit note.")) return;
+    if (action === "issue" && !window.confirm("Approve this invoice? The order goes to Orders, ready for production. It can still be edited until production starts; it goes into the customer ledger when you press Update customer ledger.")) return;
     if (action === "cancel") {
       reason = window.prompt("Reason for cancelling this draft") ?? "";
       if (!reason.trim()) return;
@@ -99,6 +99,25 @@ export default function InvoiceClient({ id }) {
     setError("");
     try {
       await apiRequest(`/api/finance/invoices/${id}`, { method: "PATCH", body: JSON.stringify({ action, reason }) });
+      invoice.reload();
+    } catch (cause) {
+      setError(cause.message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  // D-104: the invoice goes into the customer ledger (and the accounts) only with this button.
+  async function updateLedger() {
+    if (busy) return;
+    const message = data.inLedger
+      ? `Update ${data.customerName}'s ledger for ${data.invoiceNumber}? It now shows ${formatAmount(data.ledgerAmount)}; it will show ${formatAmount(data.totalAmount)}.`
+      : `Put ${data.invoiceNumber} (${formatAmount(data.totalAmount)}) into ${data.customerName}'s ledger?`;
+    if (!window.confirm(message)) return;
+    setBusy("ledger");
+    setError("");
+    try {
+      await apiRequest(`/api/finance/invoices/${id}/ledger`, { method: "POST", body: "{}" });
       invoice.reload();
     } catch (cause) {
       setError(cause.message);
@@ -133,7 +152,8 @@ export default function InvoiceClient({ id }) {
         </div>
         <div className="inv-header__actions">
           {data.status === "DRAFT" && <Button variant="secondary" loading={busy === "cancel"} onClick={() => act("cancel")}>Cancel draft</Button>}
-          {data.status === "DRAFT" && !data.shipmentId && <Link className="inv-link-button" href={`/finance/invoices/${data.id}/edit`}>Edit</Link>}
+          {(data.status === "DRAFT" || data.status === "ISSUED") && !data.shipmentId && <Link className="inv-link-button" href={`/finance/invoices/${data.id}/edit`}>Edit</Link>}
+          {data.status === "ISSUED" && !data.ledgerUpToDate && <Button variant="primary" loading={busy === "ledger"} onClick={updateLedger}>Update customer ledger</Button>}
           {data.status === "DRAFT" && <Button variant="primary" loading={busy === "issue"} onClick={() => act("issue")}>Approve invoice</Button>}
           {open && <Button variant="secondary" onClick={() => setDialog("credit")}>Credit note</Button>}
           {open && <Button variant="primary" onClick={() => setDialog("receipt")}>Record receipt</Button>}
@@ -145,12 +165,15 @@ export default function InvoiceClient({ id }) {
 
       {error && <p className="inv-dialog__error" role="alert">{error}</p>}
       {data.status === "CANCELLED" && <p className="inv-state inv-state--error">Cancelled{data.cancelReason ? `: ${data.cancelReason}` : ""}.</p>}
+      {data.status === "ISSUED" && !data.inLedger && <p className="inv-state inv-state--note" role="status">Confirmed, not in the customer ledger yet. Check it, then press <strong>Update customer ledger</strong>; payments and credit notes can be recorded after that.</p>}
+      {data.status === "ISSUED" && data.inLedger && !data.ledgerUpToDate && <p className="inv-state inv-state--note" role="status">Edited after it went into the customer ledger: the ledger shows {formatAmount(data.ledgerAmount)}, the invoice {formatAmount(data.totalAmount)}. Press <strong>Update customer ledger</strong> to bring the ledger up to date.</p>}
 
       <section className="inv-kpis" aria-label="Balance">
         <div className="inv-kpi"><span>Invoice total</span><strong>{formatAmount(data.totalAmount)}</strong><small>{data.invoiceType === "NON_TAX" ? "no sales tax" : `incl. tax ${formatAmount(data.taxTotal)}`}</small></div>
         <div className="inv-kpi"><span>Credited</span><strong>{formatAmount(data.credited)}</strong></div>
         <div className="inv-kpi"><span>Received</span><strong>{formatAmount(data.received)}</strong></div>
-        <div className={`inv-kpi ${data.daysOverdue > 0 ? "inv-kpi--danger" : ""}`}><span>Outstanding</span><strong>{data.status === "ISSUED" ? formatAmount(data.outstanding) : "—"}</strong></div>
+        <div className="inv-kpi"><span>In customer ledger</span><strong>{data.inLedger ? formatAmount(data.ledgerAmount) : "—"}</strong><small>{data.status !== "ISSUED" ? "after confirming" : data.inLedger ? (data.ledgerUpToDate ? "up to date" : "out of date") : "not yet"}</small></div>
+        <div className={`inv-kpi ${data.daysOverdue > 0 ? "inv-kpi--danger" : ""}`}><span>Outstanding</span><strong>{data.status === "ISSUED" && data.inLedger ? formatAmount(data.outstanding) : "—"}</strong></div>
       </section>
 
       <section className="inv-card">

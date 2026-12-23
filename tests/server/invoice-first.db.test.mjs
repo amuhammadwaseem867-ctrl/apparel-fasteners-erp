@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 
-import { changeInvoice, createManualInvoice, getInvoice, updateManualInvoice } from "../../server/finance/finance.service.ts";
+import { changeInvoice, createManualInvoice, getInvoice, updateInvoiceLedger, updateManualInvoice } from "../../server/finance/finance.service.ts";
 import { manualInvoiceSchema } from "../../server/finance/finance.validation.ts";
 import { createCustomer, getSalesOrder } from "../../server/sales/sales.service.ts";
 import { formatOrderNumber } from "../../lib/orders/orderNumber.js";
@@ -72,7 +72,7 @@ test("a 2027 invoice changes only the year; the serial runs on; every line needs
   assert.equal((await getInvoice(later.id)).invoiceNumber, later.invoiceNumber);
 });
 
-test("a draft invoice is edited together with its order sheet; an approved one is not", async () => {
+test("a draft invoice is edited together with its order sheet; an approved one too until production (D-104)", async () => {
   const draft = await invoice();
   const edited = await updateManualInvoice(draft.id, manualInvoiceSchema.parse({
     idempotencyKey: randomUUID(), invoiceType: "NON_TAX", paymentTermsDays: 15,
@@ -84,7 +84,33 @@ test("a draft invoice is edited together with its order sheet; an approved one i
   assert.deepEqual([order.lines.length, String(order.lines[0].quantity), order.orderDate], [1, "2000", "2026-10-21"]);
 
   await changeInvoice(draft.id, "issue", "", actor);
-  await assert.rejects(updateManualInvoice(draft.id, manualInvoiceSchema.parse({ idempotencyKey: randomUUID(), sheet: { customerId: ctx.customer.id, orderDate: "2026-10-21", lines } }), actor), (error) => error.code === "INVOICE_STATUS_CONFLICT");
+  const afterIssue = await updateManualInvoice(draft.id, manualInvoiceSchema.parse({ idempotencyKey: randomUUID(), sheet: { customerId: ctx.customer.id, orderDate: "2026-10-21", lines: [{ ...lines[0], quantity: 1000 }] } }), actor);
+  assert.deepEqual([afterIssue.status, afterIssue.lines[0].quantity], ["ISSUED", "1000"], "a confirmed invoice is edited, still confirmed");
+  assert.equal((await getSalesOrder(draft.salesOrderId)).status, "APPROVED");
+});
+
+test("D-104: the customer ledger gets an invoice only by Update customer ledger, and follows its edits", async () => {
+  const { ledgerFor } = await import("../../server/finance/customer-ledger.ts").catch(() => ({}));
+  const { db } = await import("../../server/core/database/client.ts");
+  const ar = async (id) => Number((await db.runtime().query(db.raw.sql`
+    select coalesce(sum(jl.debit - jl.credit), 0)::text as n from erp_journal_entries je join erp_journal_lines jl on jl."entryId" = je.id
+    join erp_ledger_accounts la on la.id = jl."accountId" where je."sourceType" = 'Invoice' and je."sourceId" = ${id}::uuid and la."systemKey" = 'AR'
+  `.returnsRow({ n: "pg/text@1" }).build()))[0].n);
+  void ledgerFor;
+  const draft = await invoice();
+  await changeInvoice(draft.id, "issue", "", actor);
+  assert.equal(await ar(draft.id), 0, "confirming posts nothing");
+  const first = await updateInvoiceLedger(draft.id, actor);
+  assert.deepEqual([first.inLedger, first.ledgerUpToDate, Number(first.ledgerAmount)], [true, true, Number(first.totalAmount)]);
+  assert.equal(await ar(draft.id), Number(first.totalAmount));
+  const again = await updateInvoiceLedger(draft.id, actor);
+  assert.equal(await ar(again.id), Number(first.totalAmount), "pressing it again changes nothing");
+
+  const edited = await updateManualInvoice(draft.id, manualInvoiceSchema.parse({ idempotencyKey: randomUUID(), sheet: { customerId: ctx.customer.id, orderDate: "2026-10-20", lines: [{ ...lines[0], quantity: 3000 }] } }), actor);
+  assert.deepEqual([edited.ledgerUpToDate, Number(edited.ledgerAmount)], [false, Number(first.totalAmount)], "the ledger keeps its amount until updated");
+  const updated = await updateInvoiceLedger(draft.id, actor);
+  assert.deepEqual([updated.ledgerUpToDate, Number(updated.ledgerAmount)], [true, Number(edited.totalAmount)]);
+  assert.equal(await ar(draft.id), Number(edited.totalAmount), "the old posting reversed, the new amount posted");
 });
 
 test("production for an approved invoice carries the order's number", async () => {
@@ -93,4 +119,6 @@ test("production for an approved invoice carries the order's number", async () =
   await changeInvoice(fresh.id, "issue", "", actor);
   const trace = await sendOrderToProduction(fresh.salesOrderId, actor);
   assert.deepEqual(trace.production.map((item) => item.orderNumber).sort(), [`${fresh.invoiceNumber}-1`, `${fresh.invoiceNumber}-2`]);
+  await assert.rejects(updateManualInvoice(fresh.id, manualInvoiceSchema.parse({ idempotencyKey: randomUUID(), sheet: { customerId: ctx.customer.id, orderDate: "2026-10-20", lines } }), actor),
+    (error) => error.code === "INVOICE_ORDER_IN_PROGRESS", "in production: no longer editable");
 });

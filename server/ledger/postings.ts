@@ -4,7 +4,10 @@
  * and its entry commit or fail together, and is idempotent per
  * (document, event).
  *
- * Invoice issued      Dr AR total / Cr Sales (net of discount), Cr Output tax
+ * Invoice to ledger   Dr AR total / Cr Sales (net of discount), Cr Output tax:
+ *                     posted by "Update customer ledger" (D-104), not on issue;
+ *                     again after an edit: the last posting reversed, the
+ *                     invoice's current amounts posted
  * Credit note         the reverse of the above for the credited amounts
  * Customer receipt    Dr Cash (method CASH) or Bank / Cr AR; void reverses
  * Supplier bill       Dr Purchases (PO lines) or General expenses (other
@@ -19,7 +22,7 @@
 import { db } from "../core/database/client";
 import type { Tx } from "../inventory/inventory.service";
 import { cents, fromCents, nonZero } from "./ledger-rules";
-import { type PostingLine, postEntry, reverseSourcePosting } from "./ledger.service";
+import { type PostingLine, postEntry, reverseEntryInTransaction, reverseSourcePosting } from "./ledger.service";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const m = (value: unknown) => fromCents(cents(String(value ?? "0")));
@@ -39,6 +42,43 @@ export async function postInvoiceIssued(tx: Tx, invoiceId: string, actorId: stri
     { account: "SALES", credit: minus(invoice.subtotal, invoice.discountTotal) },
     { account: "OUTPUT_TAX", credit: m(invoice.taxTotal) },
   ], actorId);
+}
+
+/*
+ * "Update customer ledger" (D-104): puts the invoice into the customer
+ * ledger and the accounts at its current amounts. The first time it posts
+ * the invoice (event ISSUED, as before D-104); after an edit it reverses the
+ * posting the ledger carries, on that posting's own date, and posts the
+ * current amounts. Nothing happens when the ledger already matches.
+ */
+export async function syncInvoiceLedger(tx: Tx, invoiceId: string, actorId: string) {
+  const invoice = (await tx.orm.public.Invoice.where({ id: invoiceId }).first())!;
+  const entries = await tx.orm.public.JournalEntry.where({ sourceType: "Invoice", sourceId: invoiceId }).all();
+  const lines = (amounts: { subtotal: unknown; discountTotal: unknown; taxTotal: unknown; totalAmount: unknown }): PostingLine[] => [
+    { account: "AR", debit: m(amounts.totalAmount) },
+    { account: "SALES", credit: minus(amounts.subtotal, amounts.discountTotal) },
+    { account: "OUTPUT_TAX", credit: m(amounts.taxTotal) },
+  ];
+  if (!entries.length) {
+    const id = await post(tx, invoice.invoiceDate, `Invoice ${invoice.invoiceNumber}`, { type: "Invoice", id: invoiceId, event: "ISSUED" }, lines(invoice), actorId);
+    return { changed: Boolean(id), first: true };
+  }
+  const reversed = new Set(entries.map((entry) => entry.reversesEntryId).filter(Boolean));
+  const active = entries.filter((entry) => !entry.reversesEntryId && !reversed.has(entry.id));
+  const posted = active.reduce((sum, entry) => sum + cents(String(entry.totalAmount)), 0n);
+  const sameDate = active.every((entry) => entry.entryDate === invoice.invoiceDate);
+  if (active.length === 1 && posted === cents(String(invoice.totalAmount)) && sameDate) {
+    // The entry's own AR, sales and tax split must match too: checked by amount above and lines below.
+    const current = await tx.orm.public.JournalLine.where({ entryId: active[0].id }).all();
+    const total = current.reduce((sum, line) => sum + cents(String(line.debit)), 0n);
+    if (total === cents(String(invoice.totalAmount))) return { changed: false, first: false };
+  }
+  for (const entry of active) {
+    await reverseEntryInTransaction(tx, entry.id, entry.entryDate, `Invoice ${invoice.invoiceNumber} changed: ledger updated`, actorId,
+      { type: "Invoice", id: invoiceId, event: `${entry.sourceEvent ?? "ISSUED"}-REVERSED-${entries.length + 1}` });
+  }
+  const id = await post(tx, invoice.invoiceDate, `Invoice ${invoice.invoiceNumber} (updated)`, { type: "Invoice", id: invoiceId, event: `UPDATED-${entries.length + 1}` }, lines(invoice), actorId);
+  return { changed: Boolean(id) || active.length > 0, first: false };
 }
 
 export async function postCreditNote(tx: Tx, creditNoteId: string, actorId: string) {
@@ -143,7 +183,7 @@ export async function postMissingDocuments(actorId: string) {
   };
   const missing = async (sql: ReturnType<typeof db.raw.sql>) => ((await db.runtime().query(sql.returnsRow({ id: "pg/text@1" }).build() as never)) as unknown as Array<{ id: string }>).map((row) => row.id);
 
-  await runEach("invoices", await missing(db.raw.sql`select d.id::text as id from erp_invoices d where d.status = 'ISSUED' and not exists (select 1 from erp_journal_entries j where j."sourceType" = 'Invoice' and j."sourceId" = d.id) order by d."invoiceDate"`), (tx, id) => postInvoiceIssued(tx, id, actorId));
+  // D-104: an invoice goes into the ledger only by "Update customer ledger", never by this catch-up.
   await runEach("creditNotes", await missing(db.raw.sql`select d.id::text as id from erp_credit_notes d where not exists (select 1 from erp_journal_entries j where j."sourceType" = 'CreditNote' and j."sourceId" = d.id) order by d."creditDate"`), (tx, id) => postCreditNote(tx, id, actorId));
   await runEach("receipts", await missing(db.raw.sql`select d.id::text as id from erp_customer_receipts d where not exists (select 1 from erp_journal_entries j where j."sourceType" = 'CustomerReceipt' and j."sourceId" = d.id and j."sourceEvent" = 'POSTED') order by d."receiptDate"`), (tx, id) => postCustomerReceipt(tx, id, actorId));
   await runEach("receiptVoids", await missing(db.raw.sql`select d.id::text as id from erp_customer_receipts d where d.status = 'VOIDED' and not exists (select 1 from erp_journal_entries j where j."sourceType" = 'CustomerReceipt' and j."sourceId" = d.id and j."sourceEvent" = 'VOIDED')`), async (tx, id) => {

@@ -52,13 +52,17 @@ export async function getCustomerAccount(customerId: string) {
     select i.id::text as id, i."invoiceNumber", i."invoiceDate", i."dueDate", i.status, i."invoiceType",
       i."salesOrderId"::text as "salesOrderId", i."totalAmount"::text as total,
       coalesce((select sum("totalAmount") from erp_credit_notes cn where cn."invoiceId" = i.id), 0)::text as credited,
-      coalesce((select sum(amount) from erp_customer_receipts r where r."invoiceId" = i.id and r.status = 'POSTED'), 0)::text as received
+      coalesce((select sum(amount) from erp_customer_receipts r where r."invoiceId" = i.id and r.status = 'POSTED'), 0)::text as received,
+      -- D-104: what the customer ledger carries for the invoice, and whether it is in it.
+      coalesce((select sum(jl.debit - jl.credit) from erp_journal_entries je join erp_journal_lines jl on jl."entryId" = je.id
+        join erp_ledger_accounts la on la.id = jl."accountId" where je."sourceType" = 'Invoice' and je."sourceId" = i.id and la."systemKey" = 'AR'), 0)::text as ledger,
+      exists (select 1 from erp_journal_entries je where je."sourceType" = 'Invoice' and je."sourceId" = i.id)::text as "inLedger"
     from erp_invoices i
     where i."customerId" = ${customerId}::uuid
     order by i."invoiceDate" desc, i."createdAt" desc
   `.returnsRow({
     id: "pg/text@1", invoiceNumber: "pg/text@1", invoiceDate: "pg/text@1", dueDate: "pg/text@1", status: "pg/text@1", invoiceType: "pg/text@1",
-    salesOrderId: "pg/text@1", total: "pg/text@1", credited: "pg/text@1", received: "pg/text@1",
+    salesOrderId: "pg/text@1", total: "pg/text@1", credited: "pg/text@1", received: "pg/text@1", ledger: "pg/text@1", inLedger: "pg/text@1",
   }).build());
   const receipts = await rows<Record<string, string>>(runtime, db.raw.sql`
     select r.id::text as id, r."receiptNumber", r."receiptDate", r.method, coalesce(r.reference, '') as reference, r.amount::text as amount,
@@ -100,10 +104,12 @@ export async function getCustomerAccount(customerId: string) {
       const total = cash(row.total);
       const credited = cash(row.credited);
       const received = cash(row.received);
+      const inLedger = row.inLedger === "true";
+      const ledgerAmount = cash(row.ledger);
       return {
-        ...row, total, credited, received,
-        outstanding: row.status === "ISSUED" ? outstandingAmount(total, credited, received) : "0.00",
-        paymentStatus: row.status === "ISSUED" ? paymentStatus(total, credited, received) : null,
+        ...row, total, credited, received, inLedger, ledgerAmount,
+        outstanding: row.status === "ISSUED" && inLedger ? outstandingAmount(ledgerAmount, credited, received) : "0.00",
+        paymentStatus: row.status === "ISSUED" && inLedger ? paymentStatus(ledgerAmount, credited, received) : null,
       };
     }),
     receipts: receipts.map((row) => ({ ...row, amount: cash(row.amount) })),

@@ -10,7 +10,7 @@ import test from "node:test";
 import { db } from "../../server/core/database/client.ts";
 import { getCustomerAccount, getCustomerLedger, setOpeningBalance } from "../../server/finance/customer-account.service.ts";
 import { customerBalances } from "../../server/finance/customer-ledger.ts";
-import { changeInvoice, createManualInvoice, getReceivables, recordReceipt, voidReceipt } from "../../server/finance/finance.service.ts";
+import { changeInvoice, createManualInvoice, getReceivables, recordReceipt, updateInvoiceLedger, voidReceipt } from "../../server/finance/finance.service.ts";
 import { manualInvoiceSchema, openingBalanceSchema, receiptInputSchema } from "../../server/finance/finance.validation.ts";
 import { createCustomer } from "../../server/sales/sales.service.ts";
 
@@ -36,7 +36,8 @@ test.before(async () => {
     idempotencyKey: randomUUID(), paymentTermsDays: 30, invoiceType: "NON_TAX",
     sheet: { customerId: ctx.customer.id, orderDate: "2026-10-01", lines: [{ product: "#5 Metal Zipper", size: "20 Inch", unit: "Pcs", quantity: 1000, unitPrice: 50 }] },
   }), actor);
-  ctx.invoice = await changeInvoice(created.id, "issue", "", actor);
+  await changeInvoice(created.id, "issue", "", actor);
+  ctx.invoice = await updateInvoiceLedger(created.id, actor);
 });
 
 test("the old balance opens the ledger and is posted to the general ledger by its change", async () => {

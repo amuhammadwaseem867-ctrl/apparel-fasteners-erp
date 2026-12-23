@@ -15,6 +15,7 @@ import {
   listInvoices,
   recordReceipt,
   voidReceipt,
+  updateInvoiceLedger,
 } from "../../server/finance/finance.service.ts";
 import {
   creditNoteInputSchema,
@@ -98,7 +99,11 @@ test("one active invoice per shipment, even when created concurrently", async ()
   await expectCode(receipt(ctx.invoice.id, 1), "INVOICE_NOT_ISSUED");
   const issued = await changeInvoice(ctx.invoice.id, "issue", "", actor);
   assert.equal(issued.status, "ISSUED");
-  assert.equal(issued.paymentStatus, "UNPAID");
+  // D-104: confirmed, not in the customer ledger until it is updated; no payment before that.
+  assert.deepEqual([issued.inLedger, issued.paymentStatus], [false, null]);
+  await expectCode(receipt(ctx.invoice.id, 1), "INVOICE_NOT_IN_LEDGER");
+  const inLedger = await updateInvoiceLedger(ctx.invoice.id, actor);
+  assert.deepEqual([inLedger.inLedger, inLedger.ledgerUpToDate, inLedger.paymentStatus], [true, true, "UNPAID"]);
   await expectCode(changeInvoice(ctx.invoice.id, "cancel", "too late", actor), "INVOICE_STATUS_CONFLICT");
 });
 
@@ -161,6 +166,7 @@ test("receivables age outstanding invoices by due date", async () => {
   await changeShipment(shipment.id, "dispatch", {}, actor);
   const late = await invoice(shipment.id, { invoiceDate: "2026-06-01", paymentTermsDays: 15 });
   await changeInvoice(late.id, "issue", "", actor);
+  await updateInvoiceLedger(late.id, actor);
 
   const report = await getReceivables("2026-10-15");
   const row = report.customers.find((item) => item.customerId === ctx.customer.id);
@@ -201,7 +207,8 @@ test("a non sales tax invoice bills no GST; the sales tax invoice is unchanged",
   assert.deepEqual([created.subtotal, created.discountTotal, created.taxTotal, created.totalAmount], ["7.50", "0.75", "0.00", "6.75"]);
   assert.equal(Number(created.lines[0].taxPercent), 0);
   assert.equal(Number(created.lines[0].taxAmount), 0);
-  const issued = await changeInvoice(created.id, "issue", "", actor);
+  await changeInvoice(created.id, "issue", "", actor);
+  const issued = await updateInvoiceLedger(created.id, actor);
   assert.equal(issued.outstanding, "6.75");
 
   const listed = await listInvoices(invoiceQuerySchema.parse({ search: issued.invoiceNumber }));

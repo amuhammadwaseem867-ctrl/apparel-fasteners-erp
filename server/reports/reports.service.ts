@@ -341,10 +341,12 @@ export const REPORTS: Record<string, ReportDefinition> = {
     query: () => plan(db.raw.sql`
       select * from (
         select i.id::text as id, i."invoiceNumber", c.name as customer, i."invoiceDate", i."dueDate",
-          greatest(0, current_date - i."dueDate"::date)::text as "daysOverdue", i."totalAmount"::text as total,
+          greatest(0, current_date - i."dueDate"::date)::text as "daysOverdue", p.amount::text as total,
           coalesce(cn.t, 0)::text as credited, coalesce(r.t, 0)::text as received,
-          (i."totalAmount" - coalesce(cn.t, 0) - coalesce(r.t, 0))::text as outstanding
+          (p.amount - coalesce(cn.t, 0) - coalesce(r.t, 0))::text as outstanding
         from erp_invoices i join erp_customers c on c.id = i."customerId"
+        -- D-104: receivable is what the customer ledger carries.
+        join (select je."sourceId" as id, sum(jl.debit - jl.credit) as amount from erp_journal_entries je join erp_journal_lines jl on jl."entryId" = je.id join erp_ledger_accounts la on la.id = jl."accountId" where je."sourceType" = 'Invoice' and la."systemKey" = 'AR' group by je."sourceId") p on p.id = i.id
         left join (select "invoiceId", sum("totalAmount") as t from erp_credit_notes group by 1) cn on cn."invoiceId" = i.id
         left join (select "invoiceId", sum(amount) as t from erp_customer_receipts where status = 'POSTED' group by 1) r on r."invoiceId" = i.id
         where i.status = 'ISSUED'

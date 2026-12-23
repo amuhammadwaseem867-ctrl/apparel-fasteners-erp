@@ -382,9 +382,10 @@ async function operationsSnapshot(dateFrom: string, dateTo: string, permissions:
       select coalesce(sum(o), 0)::text as receivable, coalesce(sum(case when "dueDate" < ${today} then o else 0 end), 0)::text as overdue,
         (select coalesce(sum(amount), 0) from erp_customer_receipts where status = 'POSTED' and "receiptDate" between ${dateFrom} and ${dateTo})::text as received
       from (
-        select i."dueDate", i."totalAmount" - coalesce((select sum("totalAmount") from erp_credit_notes c where c."invoiceId" = i.id), 0)
+        -- D-104: receivable is what the customer ledger carries.
+        select i."dueDate", p.amount - coalesce((select sum("totalAmount") from erp_credit_notes c where c."invoiceId" = i.id), 0)
           - coalesce((select sum(amount) from erp_customer_receipts r where r."invoiceId" = i.id and r.status = 'POSTED'), 0) as o
-        from erp_invoices i where i.status = 'ISSUED'
+        from erp_invoices i join (select je."sourceId" as id, sum(jl.debit - jl.credit) as amount from erp_journal_entries je join erp_journal_lines jl on jl."entryId" = je.id join erp_ledger_accounts la on la.id = jl."accountId" where je."sourceType" = 'Invoice' and la."systemKey" = 'AR' group by je."sourceId") p on p.id = i.id where i.status = 'ISSUED'
       ) x where o > 0
     `.returnsRow({ receivable: "pg/text@1", overdue: "pg/text@1", received: "pg/text@1" }).build());
     result.finance = row;

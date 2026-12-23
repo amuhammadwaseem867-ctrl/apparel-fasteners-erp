@@ -437,9 +437,12 @@ export async function updateSalesOrder(
   id: string,
   input: SalesOrderInput,
   actorId: string,
+  // D-104: an issued invoice's approved order can be edited with its invoice (checked by the caller).
+  options: { allowApproved?: boolean } = {},
 ) {
+  const editable = (status: string | undefined) => status === "DRAFT" || (options.allowApproved === true && status === "APPROVED");
   const current = await getSalesOrder(id);
-  if (current.status !== "DRAFT") {
+  if (!editable(current.status)) {
     throw new AppError("Only draft sales orders can be edited.", {
       code: "SALES_ORDER_NOT_EDITABLE",
       status: 409,
@@ -454,7 +457,7 @@ export async function updateSalesOrder(
     const locked = (await tx.query(db.raw.sql`
       select status from erp_sales_orders where id = ${id}::uuid for update
     `.returnsRow({ status: "pg/text@1" }).build())) as unknown as Array<{ status: string }>;
-    if (locked[0]?.status !== "DRAFT") {
+    if (!editable(locked[0]?.status)) {
       throw new AppError("Only draft sales orders can be edited.", {
         code: "SALES_ORDER_NOT_EDITABLE",
         status: 409,

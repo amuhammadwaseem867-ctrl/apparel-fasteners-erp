@@ -31,10 +31,17 @@ export async function ledgerItems(runner: Runner, customerIds: string[]) {
     -- D-092: an old invoice line opens its archived document.
     left join erp_invoice_archive a on a.number = e.reference
     union all
+    -- D-104: an invoice is in the customer ledger once "Update customer ledger" has posted it, at the amount posted.
     select i."customerId"::text, 'INVOICE', i."invoiceDate", i."invoiceNumber",
-      case when i."invoiceType" = 'NON_TAX' then 'Invoice' else 'Sales tax invoice' end, i."totalAmount"::text, '0',
+      case when i."invoiceType" = 'NON_TAX' then 'Invoice' else 'Sales tax invoice' end, p.amount::text, '0',
       coalesce(i."issuedAt", i."createdAt")::text, i.id::text, '', ''
-    from erp_invoices i join ids on ids.id = i."customerId" where i.status = 'ISSUED'
+    from erp_invoices i join ids on ids.id = i."customerId"
+    join (
+      select je."sourceId" as id, sum(jl.debit - jl.credit) as amount
+      from erp_journal_entries je join erp_journal_lines jl on jl."entryId" = je.id join erp_ledger_accounts la on la.id = jl."accountId"
+      where je."sourceType" = 'Invoice' and la."systemKey" = 'AR' group by je."sourceId"
+    ) p on p.id = i.id
+    where i.status = 'ISSUED'
     union all
     select n."customerId"::text, 'CREDIT_NOTE', n."creditDate", n."creditNumber", 'Credit note', '0', n."totalAmount"::text,
       n."createdAt"::text, n.id::text, '', coalesce(i."invoiceNumber", '')

@@ -2330,3 +2330,32 @@ navigation.
   it showed no sale value. Recalculate now fills a line saved without its
   amount from the same invoice in the archive, line for line; December's
   recalculation gives 1196 its 2,000.
+
+
+## D-104 Invoices go to the customer ledger by a button; confirmed invoices stay editable (2026-12-23)
+
+- Owner: "invoices bnaty sath customer ledger me na jaye balky aik button
+  dal do update customer ledger phr jani chahiye aur invoices editable bna
+  do beshak se confirm ho jayen".
+- Approving (confirming) an invoice no longer posts it. An issued invoice
+  goes into the customer ledger and the accounts (Dr receivable / Cr sales,
+  Cr output tax) only with **Update customer ledger** on the invoice
+  (finance:approve). The invoice page shows "In customer ledger": not yet,
+  up to date, or out of date with the amount the ledger carries.
+- A confirmed invoice made first can be edited (Edit, the same order-sheet
+  form) until its order goes into production, packing or dispatch, and not
+  below what was already credited and received. Its order is edited with it
+  and stays approved. The customer ledger keeps the amount it was given
+  until Update customer ledger is pressed again: then the posting the
+  ledger carries is reversed (on its own date) and the current amounts are
+  posted. Pressing it with nothing changed does nothing. Invoices for a
+  dispatched shipment are corrected with credit notes, as before.
+- What is owed follows the ledger: outstanding, payment status, Record
+  receipt and Credit note, the invoices list's balance filters, the
+  customer page, receivables, the dashboard and the receivables report use
+  the amount the ledger carries, and only for invoices in it. Sales figures
+  (monthly summary, invoiced) still count every confirmed invoice.
+- The accounts' catch-up ("post missing documents") no longer posts
+  invoices. Invoices issued before this were posted then, so they are in
+  the ledger already. No database change: the ledger amount is read from
+  the invoice's journal entries.
