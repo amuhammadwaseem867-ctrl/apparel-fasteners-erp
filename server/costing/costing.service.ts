@@ -191,6 +191,11 @@ export async function getOrderCosting(salesOrderId: string) {
     size: line.size ?? null,
     finish: line.finish ?? null,
     quantity: Number(line.quantity),
+    // D-099: the line's own unit (a chain roll in Mtr, a zipper in dozens), teeth type and slider.
+    unit: line.unit ?? null,
+    teethType: line.teethType ?? null,
+    slider: line.slider ?? null,
+    amount: Number(line.quantity) * Number(line.unitPrice) * (1 - Number(line.discountPercent ?? 0) / 100),
   }));
   return {
     order: {
@@ -239,6 +244,7 @@ export async function getQuickCosting(input: unknown) {
     finish: line.finish || null,
     quantity: line.quantity,
     unit: line.unit,
+    amount: line.quantity * line.unitPrice,
   }));
   return {
     quick: true,

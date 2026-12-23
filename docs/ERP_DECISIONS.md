@@ -2217,3 +2217,28 @@ navigation.
   lines that brought stock in priced at their item's rate; a second call
   reported "already up to date". The route was removed and the token
   disabled; the applier stays in git history.
+
+
+## D-099 Costing check: fixes (2026-12-23)
+
+- Owner: "costing me check karo koi error ya improvement". Found and fixed:
+  - Order costing ignored the order line's unit: a chain roll ordered in
+    Mtr or a zipper in dozens was costed as that many pieces. The line's
+    unit is now used; Dozen (×12) and Gross (×144) are counted in pieces;
+    a zipper or chain roll in kg is not costed (shown with the reason).
+  - Nylon, plastic (Vislon) and invisible zippers were costed as brass
+    metal zippers (tape + brass teeth). They are now listed as not costed:
+    the rates cover metal (brass) and aluminium zippers only.
+  - "Almunium" / "Alumunium" / "Alu" (spellings in AF7's sheets) were
+    costed as brass: they count as aluminium now.
+  - "O/E", "OE" and "Separating" were costed as close end: they are open
+    end now.
+  - The order line's teeth type ("Aluminium") and slider ("Customer
+    slider", "None", "Without") count as if written in the item name.
+  - A line that could not be costed still counted its sale value as
+    revenue, so profit and margin came out too high on orders and quick
+    costings (invoice costings already left it out). Its value is now left
+    out of the revenue the profit is worked on, and the costing document
+    says how much was left out.
+- Saved costings change only when recalculated (Costing history →
+  Recalculate).

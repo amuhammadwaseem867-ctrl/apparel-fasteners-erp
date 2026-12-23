@@ -163,8 +163,13 @@ export type CostingLineInput = {
   size: string | null;
   finish: string | null;
   quantity: number;
-  /* Pcs (default), Mtr / Meter, or Roll. */
+  /* Pcs (default), Dozen, Gross, Mtr / Meter, or Roll. */
   unit?: string | null;
+  /* The order line's teeth type and slider (D-099): "Aluminium" teeth or a customer's slider count as if named. */
+  teethType?: string | null;
+  slider?: string | null;
+  /* The line's sale value before tax (D-099): a line that cannot be costed leaves its value out of the profit. */
+  amount?: number | null;
 };
 
 /* "#5 Metal Zipper", "4.5# Y-Cut", "No. 5" -> "5"; null when no gauge is named. */
@@ -188,13 +193,17 @@ export function sizeInCm(size: string | null): number | null {
   return unit === "cm" ? value : value * 2.54;
 }
 
-export const isOpenEnd = (productName: string) => /open/i.test(productName);
+/* "Open End", "O/E", "OE", "Separating" (D-099). */
+export const isOpenEnd = (productName: string) => /open|\bo\s*\/\s*e\b|\boe\b|separat/i.test(productName);
 
 /* "2 Way", "2-way", "Two Way": a two-way separating (open end) zipper with two sliders (D-059). */
 export const isTwoWay = (productName: string) => /\b(2|two)[\s-]*way\b/i.test(productName);
 
 export const isChainRoll = (productName: string) => /chain\s*-?\s*rolls?|long\s*chain/i.test(productName);
-export const isAluminium = (productName: string) => /alumin/i.test(productName);
+/* Aluminium, Aluminum and the spellings seen in AF7's sheets (Almunium, Alumunium) (D-099). */
+export const isAluminium = (productName: string) => /alumin|almun|alumun|\balu\b/i.test(productName);
+/* Nylon, plastic (Vislon) and invisible (coil) zippers have no brass or aluminium chain: no costing rates for them yet (D-099). */
+export const isNonMetal = (text: string) => /nylon|plastic|vislon|invisible|\bcoil\b|resin|delrin/i.test(text) && !/metal|brass|alumin|almun|alumun/i.test(text);
 /* The customer gives the slider, or none goes on. */
 export const hasNoSlider = (productName: string) => /customer('?s)?\s+(slider|puller|da\s+puller)|(without|withut|w\/o)\s+(slider|sider|puller)/i.test(productName)
   || (/\buse\s+af\b/i.test(productName) && !/\buse\s+af\b[^)]*(slider|puller)/i.test(productName));
@@ -219,11 +228,16 @@ export const endOf = (productName: string): ZipperEnd => (isChainRoll(productNam
   : isTwoWay(productName) ? "2-way open end" : isOpenEnd(productName) ? "Open end" : "Close end");
 
 const unitKind = (unit: string | null | undefined) => {
-  const text = (unit ?? "").toLowerCase();
+  const text = (unit ?? "").trim().toLowerCase();
   if (/^(m|mtr|mtrs|meter|meters|metre|metres)\b/.test(text)) return "meter";
   if (/^rolls?\b/.test(text)) return "roll";
+  // D-099: dozens and grosses are counted in pieces; a zipper by weight cannot be costed.
+  if (/^(dz|dzn|doz|dozens?)\b/.test(text)) return "dozen";
+  if (/^(gross|grs)\b/.test(text)) return "gross";
+  if (/^(kg|kgs|kilo)/.test(text)) return "kg";
   return "piece";
 };
+const PIECES_PER = { dozen: 12, gross: 144 } as const;
 
 export function isPlated(finish: string | null, rates: CostingRates) {
   const text = (finish ?? "").toLowerCase();
@@ -328,9 +342,15 @@ function costPart(line: CostingLineInput, part: "Tape" | "Slider" | "Pin", gauge
   };
 }
 
-export function costLine(line: CostingLineInput, rates: CostingRates): { line?: CostedLine; skipped?: Skipped } {
+export function costLine(input: CostingLineInput, rates: CostingRates): { line?: CostedLine; skipped?: Skipped } {
+  const skip = (reason: string) => ({ skipped: { lineNo: input.lineNo, productName: input.productName, reason } });
+  // D-099: dozens and grosses in pieces; the order line's teeth type and slider as if in the name.
+  const per = PIECES_PER[unitKind(input.unit) as keyof typeof PIECES_PER];
+  const line: CostingLineInput = per ? { ...input, quantity: input.quantity * per, unit: "Pcs" } : input;
+  const aluminiumTeeth = isAluminium(line.teethType ?? "");
+  const customerSlider = /^\s*(none|no\b|nil|without|w\/o|customer)/i.test(line.slider ?? "") || hasNoSlider(line.slider ?? "");
+  const named = `${line.productName}${aluminiumTeeth ? " (Aluminium)" : ""}`;
   const gauge = gaugeOf(line.productName);
-  const skip = (reason: string) => ({ skipped: { lineNo: line.lineNo, productName: line.productName, reason } });
   const part = partOf(line.productName);
   // Loose sliders (SS, logo, DA, man sliders) differ too much from the puller rate: they are costed at their
   // own buy price, "Slider sold alone per pc" (D-087); until that is set they stay not costed.
@@ -340,14 +360,16 @@ export function costLine(line: CostingLineInput, rates: CostingRates): { line?: 
     if (!gauge) return skip("Slider sold alone with no gauge (#4.5, #5 ...) in the name: no slider price to cost it.");
     if (!(sliderRate > 0)) return skip(`Slider sold alone: set "Slider sold alone per pc" for ${isAluminium(line.productName) ? "aluminium " : ""}#${gauge} in Costing rates to cost it.`);
   }
-  if (part) return costPart(line, part, gauge, rates, skip);
+  if (part) return costPart({ ...line, productName: named }, part, gauge, rates, skip);
+  if (isNonMetal(`${line.productName} ${line.teethType ?? ""}`)) return skip("Nylon, plastic or invisible zipper: the costing has rates for metal (brass) and aluminium zippers only.");
+  if (unitKind(line.unit) === "kg") return skip(`A zipper or chain roll in ${line.unit}: it is costed by pieces, meters or rolls, not by weight.`);
   if (!gauge) return skip("No zipper gauge (#4.5, #5 ...) in the item name.");
   if (!/zip|chain/i.test(line.productName)) return skip("Not a zipper, chain roll, tape, slider or pin.");
   const gaugeRates = rates.gauges.find((item) => item.gauge === gauge);
   if (!gaugeRates) return skip(`No costing rates for #${gauge}. Add them in Costing rates.`);
   if (!(line.quantity > 0)) return skip("No quantity.");
   const end = endOf(line.productName);
-  const material = isAluminium(line.productName) ? "Aluminium" : "Brass";
+  const material = isAluminium(named) ? "Aluminium" : "Brass";
   const kind = unitKind(line.unit);
   const chainSource = isPlatingJob(line.productName) ? "plating-only" : hasCustomerChain(line.productName) ? "no-chain" : "full";
   // A chain roll sold by the meter or roll: each meter is one "piece" of 100 cm, teeth all along.
@@ -380,7 +402,7 @@ export function costLine(line: CostingLineInput, rates: CostingRates): { line?: 
       gauge,
       end,
       material,
-      noSlider: end === "Chain roll" || hasNoSlider(line.productName),
+      noSlider: end === "Chain roll" || hasNoSlider(line.productName) || customerSlider,
       chainSource,
       countUnit: "Pcs",
       sizeCm,
@@ -510,7 +532,12 @@ export function costOrder(lines: CostingLineInput[], rates: CostingRates, revenu
     .sort((a, b) => Number(a.gauge) - Number(b.gauge) || a.end.localeCompare(b.end) || a.material.localeCompare(b.material));
   const pieces = sum(sections, (section) => section.pieces);
   const materialCost = sum(sections, (section) => section.materialCost);
-  const profit = revenue - materialCost;
+  // D-099: what a line that could not be costed sells for is left out of the revenue the profit is worked
+  // on, as invoice costings already do; otherwise its value would count as profit with no cost against it.
+  const skippedNos = new Set(skipped.map((row) => row.lineNo));
+  const leftOutRevenue = sum(lines.filter((line) => skippedNos.has(line.lineNo)), (line) => line.amount ?? 0);
+  const costedRevenue = revenue - leftOutRevenue;
+  const profit = costedRevenue - materialCost;
   return {
     sections,
     skipped,
@@ -523,9 +550,10 @@ export function costOrder(lines: CostingLineInput[], rates: CostingRates, revenu
       scrapValue: sum(sections, (section) => section.scrap.value),
       materialCost,
       perPiece: pieces ? materialCost / pieces : 0,
-      revenue,
+      revenue: costedRevenue,
+      leftOutRevenue,
       profit,
-      marginPercent: revenue ? (profit / revenue) * 100 : 0,
+      marginPercent: costedRevenue ? (profit / costedRevenue) * 100 : 0,
     },
   };
 }

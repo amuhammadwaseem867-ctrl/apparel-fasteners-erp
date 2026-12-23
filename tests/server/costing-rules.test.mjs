@@ -236,3 +236,28 @@ test("D-095: aluminium zippers use their own section of rates; brass zippers and
   assert.equal(pin.material, "Aluminium");
   assert.equal(price(pin, "pin-box"), 1.5, "an aluminium pin box sold alone takes the aluminium rate");
 });
+
+test("D-099: dozens and grosses, O/E and separating, aluminium spellings, nylon and kg left out, order slider and teeth type", () => {
+  const one = (line) => costOrder([{ lineNo: 1, size: "20 Inch", finish: "Antique Brass", unit: "Pcs", ...line }], DEFAULT_COSTING_RATES, 0);
+  assert.equal(one({ productName: "#5 Metal Zipper Open End", quantity: 10, unit: "Dozen" }).totals.pieces, 120);
+  assert.equal(one({ productName: "#5 Metal Zipper Open End", quantity: 1, unit: "Gross" }).totals.pieces, 144);
+  assert.equal(one({ productName: "#5 Metal Zipper O/E", quantity: 10 }).sections[0].end, "Open end");
+  assert.equal(one({ productName: "5# Metal Zipper Separating", quantity: 10 }).sections[0].end, "Open end");
+  assert.equal(one({ productName: "#5 Almunium Zipper Close End", quantity: 10 }).sections[0].material, "Aluminium");
+  assert.match(one({ productName: "#5 Nylon Zipper Close End", quantity: 10 }).skipped[0].reason, /Nylon/);
+  assert.match(one({ productName: "#3 Invisible Zipper", quantity: 10 }).skipped[0].reason, /Nylon, plastic or invisible/);
+  assert.match(one({ productName: "#5 Metal Zipper Close End", quantity: 5, unit: "Kg" }).skipped[0].reason, /not by weight/);
+  assert.equal(one({ productName: "#5 Zipper Close End", quantity: 10, teethType: "Aluminium" }).sections[0].material, "Aluminium", "the order line's teeth type");
+  const own = one({ productName: "#5 Metal Zipper Close End", quantity: 10, slider: "Customer slider" }).sections[0];
+  assert.ok(!own.items.some((item) => item.key === "puller"), "the order line says the customer gives the slider");
+});
+
+test("D-099: a line that cannot be costed leaves its sale value out of the profit", () => {
+  const order = costOrder([
+    { lineNo: 1, productName: "#5 Metal Zipper Close End", size: "20 Inch", finish: "Antique Brass", quantity: 100, amount: 15000 },
+    { lineNo: 2, productName: "#5 Nylon Zipper Close End", size: "20 Inch", finish: "Black", quantity: 100, amount: 5000 },
+  ], DEFAULT_COSTING_RATES, 20000);
+  assert.equal(order.totals.revenue, 15000);
+  assert.equal(order.totals.leftOutRevenue, 5000);
+  assert.equal(order.totals.profit, 15000 - order.totals.materialCost);
+});

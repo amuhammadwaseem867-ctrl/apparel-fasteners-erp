@@ -195,6 +195,7 @@ export default function CostingDocument({ data, company }) {
         {skipped.length > 0 && (
           <p className="af7__small" style={{ padding: "0 8px" }}>
             Not costed: {skipped.map((row) => `line ${row.lineNo} ${row.productName} (${row.reason})`).join("; ")}
+            {totals.leftOutRevenue > 0 && <> Their sale value, {pkr(totals.leftOutRevenue)}, is left out of the sale value and profit above.</>}
           </p>
         )}
       </Af7Section>
