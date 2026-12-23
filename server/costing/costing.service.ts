@@ -628,6 +628,15 @@ export async function recalculateInvoiceCostings(input: unknown, actorId: string
     where source = 'INVOICE' and (${from} = '' or "documentDate" >= ${from}) and (${to} = '' or "documentDate" <= ${to})
     order by "recordNumber" limit ${limit} offset ${offset}
   `.returnsRow({ id: "pg/text@1", recordNumber: "pg/text@1", reference: "pg/text@1", documentDate: "pg/text@1", customerName: "pg/text@1", data: "pg/text@1" }).build());
+  // D-103: a line saved without its amount takes it from the same invoice in the archive (Invoices list),
+  // when the archive has it line for line: e.g. AF-26-1196, whose amount the first reading missed.
+  const references = batch.map((record) => record.reference).filter(Boolean);
+  const archived = references.length ? await rows<{ number: string; amounts: string }>(db.runtime(), db.raw.sql`
+    select a.number, coalesce(json_agg(l.amount order by l."lineNo")::text, '[]') as amounts
+    from erp_invoice_archive a join erp_invoice_archive_lines l on l."archiveId" = a.id
+    where a.number = any(string_to_array(${references.join("|")}, '|')) group by a.number
+  `.returnsRow({ number: "pg/text@1", amounts: "pg/text@1" }).build()) : [];
+  const archiveAmounts = new Map(archived.map((row) => [row.number, (JSON.parse(row.amounts) as Array<number | string | null>).map((value) => (value === null ? null : Number(value)))]));
   // Cost every record first, then write the batch in one statement: one round trip to the live database.
   const updates: Array<Record<string, string>> = [];
   const failed: Array<{ recordNumber: string; reference: string; reason: string }> = [];
@@ -635,6 +644,10 @@ export async function recalculateInvoiceCostings(input: unknown, actorId: string
     try {
       const saved = JSON.parse(record.data);
       const invoice = savedInvoice(record, saved);
+      const fromArchive = archiveAmounts.get(record.reference);
+      if (fromArchive && fromArchive.length === invoice.lines.length) {
+        invoice.lines = invoice.lines.map((line, index) => (line.amount === null && fromArchive[index] !== null && Number.isFinite(fromArchive[index]) ? { ...line, amount: fromArchive[index] } : line));
+      }
       const costing = invoiceCosting(invoice, await ratesFor(record.documentDate));
       updates.push({
         id: record.id,

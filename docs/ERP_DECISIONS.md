@@ -2321,3 +2321,12 @@ navigation.
 - Done on live by a one-time route through the archive import (replaces a
   document by its number, lines and all); the route was removed and the
   token disabled.
+- AF-26-1196 (owner: "costing history me value show nai horahi, 1196 ko
+  bhi swap karo", PI_AF-26-1196.xlsx): the file matches the archived
+  proforma field for field (Agility Textile, 2026-12-02, #5 Aluminum
+  Zipper Open End, 20 pcs at 100: 2,000 + 360 = 2,360), so the archive
+  needed no change. Its costing (Mid Nov–Mid Dec, D-078) was saved with
+  the line's amount missing (the sheet's "Unit Price (USD)" heading), so
+  it showed no sale value. Recalculate now fills a line saved without its
+  amount from the same invoice in the archive, line for line; December's
+  recalculation gives 1196 its 2,000.

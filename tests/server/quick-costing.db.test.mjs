@@ -132,3 +132,24 @@ test("recalculating invoice costings (D-061) uses the current rates and keeps nu
     await db.runtime().query(db.raw.sql`delete from erp_app_settings where key = 'costing.rates' returning key`.returnsRow({ key: "pg/text@1" }).build());
   }
 });
+
+test("D-103: recalculating fills a missing line amount from the same invoice in the archive", async () => {
+  const service = await import("../../server/costing/costing.service.ts");
+  const { importArchivedInvoices } = await import("../../server/finance/invoice-archive.service.ts");
+  const { randomUUID } = await import("node:crypto");
+  const actor = randomUUID();
+  const ref = `AM-${Date.now()}`;
+  await service.importInvoiceCostings({ invoices: [{ number: ref, date: "2026-12-02", customerName: "Amount test", lines: [
+    { productName: "#5 Aluminum Zipper Open End Right insert with Customer Slider", size: "62 CM", finish: "Silver", unit: "Pcs", quantity: 20, amount: null },
+  ] }] }, actor);
+  const before = (await service.listCostingRecords({ search: ref })).records[0];
+  assert.equal(Number(before.revenue), 0, "no amount was read");
+  await importArchivedInvoices({ invoices: [{ number: ref, kind: "PROFORMA", date: "2026-12-02", customerName: "", subtotal: 2000, taxTotal: 360, totalAmount: 2360,
+    lines: [{ description: "#5 Aluminum Zipper Open End", unit: "Pcs", quantity: 20, rate: 100, amount: 2000 }] }] }, actor);
+  let step = { next: 0, done: false };
+  while (!step.done) step = await service.recalculateInvoiceCostings({ offset: step.next, limit: 50, from: "2026-12-02", to: "2026-12-02" }, actor);
+  const after = (await service.listCostingRecords({ search: ref })).records[0];
+  assert.equal(Number(after.revenue), 2000, "the archive's amount");
+  const printed = await service.getCostingRecord(after.id);
+  assert.equal(Number(printed.data.order.lines[0].amount), 2000, "kept on the saved costing");
+});
