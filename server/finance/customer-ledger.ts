@@ -41,7 +41,8 @@ export async function ledgerItems(runner: Runner, customerIds: string[]) {
       from erp_journal_entries je join erp_journal_lines jl on jl."entryId" = je.id join erp_ledger_accounts la on la.id = jl."accountId"
       where je."sourceType" = 'Invoice' and la."systemKey" = 'AR' group by je."sourceId"
     ) p on p.id = i.id
-    where i.status = 'ISSUED'
+    -- An invoice whose posting was reversed out of the ledger carries nothing: no empty row.
+    where i.status = 'ISSUED' and p.amount <> 0
     union all
     select n."customerId"::text, 'CREDIT_NOTE', n."creditDate", n."creditNumber", 'Credit note', '0', n."totalAmount"::text,
       n."createdAt"::text, n.id::text, '', coalesce(i."invoiceNumber", '')

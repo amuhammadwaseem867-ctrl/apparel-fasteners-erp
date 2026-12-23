@@ -2395,3 +2395,12 @@ navigation.
   balances changed; the old ledger's receivable 28,913,461 → 25,489,224
   (ERP invoices come on top). A second dry run changed nothing. The route
   was removed and the token disabled.
+- Owner then: "jesa ledger dia exact wohi ho". Redone exactly as the
+  file: lines the file leaves blank stay 0 (no invoice totals filled in),
+  and an ERP invoice the file carries at 0 was taken out of the ledger
+  (its posting reversed on its own date; Update customer ledger puts it
+  back, D-104). Every customer's balance now equals the file's closing
+  balance, but for the paisa on ERP invoices (the file rounds them) and
+  rounding under one paisa. A second dry run changed nothing; the route
+  was removed and the token disabled. The customer ledger hides an
+  invoice whose postings net to 0.
