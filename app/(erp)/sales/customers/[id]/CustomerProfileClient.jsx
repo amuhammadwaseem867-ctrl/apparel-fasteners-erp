@@ -69,6 +69,7 @@ function Ledger({ customerId, version }) {
       <div className="inv-card__header">
         <h2>Ledger</h2>
         <Link className="inv-link-button" href={`/print/customers/${customerId}/ledger${toQuery(period)}`}><Printer size={14} /> Print ledger</Link>
+        <a className="inv-link-button" href={`/api/customers/${customerId}/ledger/excel${toQuery(period)}`} download>Download Excel</a>
       </div>
       <div className="inv-toolbar">
         <div className="inv-field"><label htmlFor="lg-from">From</label><input id="lg-from" type="date" value={period.from} onChange={(event) => setPeriod((current) => ({ ...current, from: event.target.value }))} /></div>

@@ -2359,3 +2359,14 @@ navigation.
   invoices. Invoices issued before this were posted then, so they are in
   the ledger already. No database change: the ledger amount is read from
   the invoice's journal entries.
+
+
+## D-105 Customer ledger as Excel (2026-12-23)
+
+- Owner: "excel download customer ledger me dalna hai". The customer page
+  (next to Print ledger) and the printed ledger have Download Excel: the
+  same rows as the printed ledger (date, ref. no., particulars, debit,
+  credit, running balance) for the whole account or the chosen period, the
+  customer's name, address and contact on top, a total row and the balance
+  due (or in the customer's favour). GET /api/customers/[id]/ledger/excel
+  (finance:view).

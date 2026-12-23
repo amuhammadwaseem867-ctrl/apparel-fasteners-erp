@@ -32,6 +32,7 @@ export default function CustomerLedgerPrintClient({ id, from, to }) {
       <nav className="print-doc__toolbar" aria-label="Document actions">
         <Link href={backHref}>Back to customer</Link>
         <button type="button" onClick={() => window.print()}>Print</button>
+        <a href={`/api/customers/${encodeURIComponent(id)}/ledger/excel${toQuery({ from, to })}`} download>Download Excel</a>
       </nav>
       <Af7Page
         company={company}

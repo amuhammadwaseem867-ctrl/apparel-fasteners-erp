@@ -110,3 +110,21 @@ test("the old khata's lines (D-057) are in the ledger in sheet order, the accoun
   const mine = (await getReceivables("2026-11-30")).customers.find((row) => row.customerId === old.id);
   assert.equal(mine.total, "29000.00", "old invoices are dues, old payments settle them");
 });
+
+test("D-105: the customer ledger downloads as Excel with the same rows and balance", async () => {
+  const { customerLedgerWorkbook } = await import("../../server/finance/customer-ledger-excel.ts");
+  const { getCustomerLedger } = await import("../../server/finance/customer-account.service.ts");
+  const ExcelJS = (await import("exceljs")).default;
+  const ledger = await getCustomerLedger(ctx.customer.id, {});
+  const { buffer, fileName } = await customerLedgerWorkbook(ctx.customer.id, {});
+  assert.match(fileName, /^ledger-.*\.xlsx$/);
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(buffer);
+  const sheet = book.worksheets[0];
+  const values = sheet.getSheetValues().filter(Boolean).map((row) => row.slice(1));
+  const head = values.findIndex((row) => row[0] === "Date" && row[5] === "Balance");
+  assert.ok(head > 0, "the column headings");
+  const body = values.slice(head + 1, head + 1 + ledger.rows.length);
+  assert.deepEqual(body.map((row) => Number(row[5])), ledger.rows.map((row) => Number(row.balance)), "the running balance, row by row");
+  assert.equal(values[head + 1 + ledger.rows.length][0], "TOTAL");
+});
