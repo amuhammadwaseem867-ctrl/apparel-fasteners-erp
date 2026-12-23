@@ -127,6 +127,8 @@ export interface PlannedOperation {
   quantity: string;
   movementType: string;
   reservationId?: string;
+  /* Stock coming in: its price per unit (FIFO, D-098). */
+  unitCost?: number;
 }
 
 /*

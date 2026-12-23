@@ -15,7 +15,7 @@ import { createProduct } from "../../server/products/product.service.ts";
 const run = `CI${Date.now().toString(36).toUpperCase()}`;
 const actor = randomUUID();
 // A gauge no other test uses, so the averages are this test's own.
-const gauge = String(70 + (Date.now() % 20));
+const gauge = String(Number(`7.${Date.now().toString().slice(-8)}1`));
 
 test("inventory rate suggestions: weighted by stock, aluminium apart, pin box set = box + pin", async () => {
   const warehouse = await createWarehouse({ code: `W-${run}`, name: "Main", warehouseType: "GENERAL" }, actor);

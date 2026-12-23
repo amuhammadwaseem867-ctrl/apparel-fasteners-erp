@@ -596,6 +596,8 @@ async function writeMovements(
       quantityDelta: sign < 0 ? `-${op.quantity}` : op.quantity,
       balanceAfter: after[BUCKET_FIELD[bucket]],
       reservationId: op.reservationId ?? null,
+      // FIFO (D-098): the price of stock coming in; lines taking stock out carry none.
+      unitCost: bucket === "ON_HAND" && sign > 0 && op.unitCost !== undefined ? toPlainDecimalString(op.unitCost) : null,
       createdBy: actorId,
     });
   }
@@ -790,6 +792,7 @@ export async function postStockDocumentInTransaction(tx: Tx, input: StockDocumen
           locationId: line.locationId,
           quantity: delta.replace(/^-/, ""),
           movementType: input.documentType,
+          unitCost: line.unitCost,
         });
       }
       continue;
@@ -813,6 +816,7 @@ export async function postStockDocumentInTransaction(tx: Tx, input: StockDocumen
         quantity: part.quantity,
         movementType: input.documentType,
         reservationId: line.reservationId,
+        unitCost: line.unitCost,
       });
     }
 
@@ -826,6 +830,15 @@ export async function postStockDocumentInTransaction(tx: Tx, input: StockDocumen
         quantity: magnitude,
         movementType: input.documentType,
       });
+    }
+  }
+
+  // FIFO (D-098): stock coming in without a price is kept at the item's rate of today,
+  // so a later change to the item's rate does not reprice stock already in.
+  for (const op of planned) {
+    if (op.operation === "increase-on-hand" && op.unitCost === undefined) {
+      const rate = Number(refs.products.get(op.productId)?.unitPrice ?? 0);
+      if (rate > 0) op.unitCost = rate;
     }
   }
 

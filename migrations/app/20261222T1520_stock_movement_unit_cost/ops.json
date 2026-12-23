@@ -1,0 +1,86 @@
+[
+  {
+    "id": "column.public.erp_stock_movements.unitCost",
+    "label": "Add column \"unitCost\" to \"erp_stock_movements\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "unitCost",
+        "table": "erp_stock_movements"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"unitCost\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "erp_stock_movements",
+          "unitCost"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"unitCost\"",
+        "sql": "ALTER TABLE \"public\".\"erp_stock_movements\" ADD COLUMN \"unitCost\" numeric"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"unitCost\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "erp_stock_movements",
+          "unitCost"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.erp_stock_movements.erp_stock_movements_unit_cost_6e65d9cc",
+    "label": "Add check constraint \"erp_stock_movements_unit_cost_6e65d9cc\" on \"erp_stock_movements\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "erp_stock_movements_unit_cost_6e65d9cc",
+        "table": "erp_stock_movements"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"erp_stock_movements_unit_cost_6e65d9cc\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_stock_movements_unit_cost_6e65d9cc",
+          "public",
+          "\"public\".\"erp_stock_movements\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"erp_stock_movements_unit_cost_6e65d9cc\"",
+        "sql": "ALTER TABLE \"public\".\"erp_stock_movements\" ADD CONSTRAINT \"erp_stock_movements_unit_cost_6e65d9cc\" CHECK (\"unitCost\" IS NULL OR \"unitCost\" >= 0)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"erp_stock_movements_unit_cost_6e65d9cc\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "erp_stock_movements_unit_cost_6e65d9cc",
+          "public",
+          "\"public\".\"erp_stock_movements\""
+        ]
+      }
+    ]
+  }
+]

@@ -28,8 +28,11 @@ function newKey() {
 }
 
 function emptyLine() {
-  return { key: newKey(), item: null, locationId: "", locationText: undefined, toLocationId: "", quantity: "" };
+  return { key: newKey(), item: null, locationId: "", locationText: undefined, toLocationId: "", quantity: "", unitCost: "" };
 }
+
+/* Stock coming in carries its price per unit, for first in, first out costing (D-098). */
+const PRICED = new Set(["GOODS_RECEIPT", "STOCK_IN"]);
 
 const QUANTITY_LABELS = {
   ADJUSTMENT: "Quantity (+ add / − remove)",
@@ -62,6 +65,7 @@ export default function StockDocumentDialog({
 
   const rule = STOCK_DOCUMENT_TYPES[type];
   const isTransfer = type === "TRANSFER";
+  const priced = PRICED.has(type);
   const needsReason = Boolean(rule?.requiresReason);
 
   const ready = useMemo(() => lines.every((line) =>
@@ -96,6 +100,7 @@ export default function StockDocumentDialog({
             ...(line.locationId ? { locationId: line.locationId } : line.locationText?.trim() ? { locationName: line.locationText.trim() } : {}),
             ...(isTransfer ? { toLocationId: line.toLocationId } : {}),
             quantity: Number(line.quantity),
+            ...(priced && line.unitCost !== "" ? { unitCost: Number(line.unitCost) } : {}),
           })),
         }),
       });
@@ -197,6 +202,21 @@ export default function StockDocumentDialog({
                 onChange={(event) => updateLine(line.key, { quantity: event.target.value })}
               />
             </div>
+            {priced && (
+              <div className="inv-field">
+                <label htmlFor={`cost-${line.key}`}>Rate per {line.item?.unit ?? "unit"} (PKR)</label>
+                <input
+                  id={`cost-${line.key}`}
+                  type="number"
+                  step="any"
+                  min="0"
+                  placeholder={line.item?.unitPrice ? String(Number(line.item.unitPrice)) : "Item's rate"}
+                  value={line.unitCost}
+                  onChange={(event) => updateLine(line.key, { unitCost: event.target.value })}
+                />
+                <small className="inv-field__hint">What this lot cost. Left empty, the item&apos;s rate is used. Issues use the oldest stock&apos;s rate first (FIFO).</small>
+              </div>
+            )}
             {lines.length > 1 && (
               <button
                 type="button"

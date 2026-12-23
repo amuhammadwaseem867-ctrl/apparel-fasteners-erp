@@ -456,6 +456,8 @@ model StockMovement {
   quantityDelta Decimal
   balanceAfter  Decimal
   reservationId Uuid?
+  // FIFO (D-098): the price per unit of stock that came in on this line; empty on lines that take stock out.
+  unitCost      Decimal?
   createdBy     Uuid
   createdAt     TimestamptzString @default(now())
 
@@ -468,6 +470,7 @@ model StockMovement {
   @@index([locationId])
   @@index([movementType])
   @@check(expression: "\"quantityDelta\" <> 0", name: "erp_stock_movements_nonzero")
+  @@check(expression: "\"unitCost\" IS NULL OR \"unitCost\" >= 0", name: "erp_stock_movements_unit_cost")
   @@check(expression: "\"bucket\" IN ('ON_HAND', 'RESERVED', 'QUALITY_HOLD')", name: "erp_stock_movements_bucket")
   @@map("erp_stock_movements")
 }

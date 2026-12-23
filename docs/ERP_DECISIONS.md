@@ -2185,3 +2185,31 @@ navigation.
 - Not in the inventory and so not filled: brass per kg, packing, wastage,
   chain, dyeing, plating; pin boxes, chain rolls and 5 # tape have no
   price in the 30-11-2026 stock report.
+
+
+## D-098 First in, first out (2026-12-22)
+
+- Owner: "first in first out apply karo is py rule" (on the costing rates
+  taken from the inventory, D-097).
+- Every stock movement that brings stock in keeps its price per unit
+  (erp_stock_movements."unitCost", migration
+  20261222T1520_stock_movement_unit_cost): a purchase receipt takes the
+  purchase order's price after discount, before tax; Receive material and
+  Stock In have a "Rate per unit" field; left empty, and on returns,
+  counts and adjustments that add stock, the item's rate of that day is
+  kept, so a later change to the item's rate does not reprice stock
+  already in. The 30-11-2026 stock report's lines keep the report's rates.
+- FIFO (server/inventory/fifo.ts): per item, across locations, the lines
+  that bring stock in are layers in the order they came; every line that
+  takes stock out (issue, dispatch, stock out, damage, adjustment, count)
+  uses up the oldest layers first. Transfers between locations move no
+  stock in or out and are left out; reservations and quality holds do not
+  change the stock. What is left is the stock by age: the oldest layer's
+  price is the FIFO rate (what the next issue costs) and the layers
+  together are the FIFO value.
+- Costing rates' "Fill from inventory" (D-097) takes each item's FIFO rate
+  (its rate when nothing is in stock). The stock report's Unit Price is the
+  FIFO rate and its Amount the FIFO value of what is left.
+- Applied on live by the one-time migration route (D-091's applier, back
+  for this migration), which in the same transaction gives every line that
+  brought stock in so far the item's rate; removed afterwards.

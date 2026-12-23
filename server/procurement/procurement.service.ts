@@ -499,7 +499,7 @@ export async function receivePurchaseOrder(input: ReceiptInput, actorId: string)
         receiptNumber, purchaseOrderId: order.id, locationId: input.locationId, receivedDate: input.receivedDate, deliveryNoteRef: input.deliveryNoteRef || null,
         qualityHold: input.qualityHold, notes: input.notes || null, idempotencyKey: input.idempotencyKey, createdBy: actorId,
       });
-      const stockLines: Array<{ productId: string; locationId: string; quantity: number }> = [];
+      const stockLines: Array<{ productId: string; locationId: string; quantity: number; unitCost?: number }> = [];
       for (const item of input.lines) {
         const line = lines.find((row) => row.id === item.purchaseOrderLineId);
         if (!line) throw new AppError("A received line does not belong to this purchase order.", { code: "PO_LINE_NOT_FOUND", status: 400 });
@@ -514,7 +514,9 @@ export async function receivePurchaseOrder(input: ReceiptInput, actorId: string)
         await tx.orm.public.PurchaseOrderLine.where({ id: line.id }).update({ receivedQuantity: after });
         line.receivedQuantity = after as never;
         await tx.orm.public.PurchaseReceiptLine.create({ receiptId: receipt.id, purchaseOrderLineId: line.id, quantity });
-        stockLines.push({ productId: line.productId, locationId: input.locationId, quantity: item.quantity });
+        // FIFO (D-098): received stock costs what the purchase order paid for it, after discount, before tax.
+        const unitCost = Number(line.unitPrice) * (1 - Number(line.discountPercent ?? 0) / 100);
+        stockLines.push({ productId: line.productId, locationId: input.locationId, quantity: item.quantity, unitCost: Number(unitCost.toFixed(6)) });
       }
       const common = { reference: `${order.poNumber} / ${receiptNumber}`, notes: input.deliveryNoteRef ? `Supplier delivery note ${input.deliveryNoteRef}` : "", sourceType: "PurchaseReceipt", sourceId: receipt.id };
       await postStockDocumentInTransaction(tx, { ...common, documentType: "GOODS_RECEIPT", idempotencyKey: `pgr-${receipt.id}`, reason: "", lines: stockLines }, actorId);

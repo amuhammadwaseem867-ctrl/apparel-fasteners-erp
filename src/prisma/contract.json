@@ -13164,6 +13164,13 @@
                   "codecId": "pg/uuid@1",
                   "kind": "scalar"
                 }
+              },
+              "unitCost": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {
@@ -13253,6 +13260,9 @@
                 },
                 "reservationId": {
                   "column": "reservationId"
+                },
+                "unitCost": {
+                  "column": "unitCost"
                 }
               },
               "namespaceId": "public",
@@ -25280,6 +25290,11 @@
                   "expression": "\"quantityDelta\" <> 0",
                   "name": "erp_stock_movements_nonzero_db56c395",
                   "prefix": "erp_stock_movements_nonzero"
+                },
+                {
+                  "expression": "\"unitCost\" IS NULL OR \"unitCost\" >= 0",
+                  "name": "erp_stock_movements_unit_cost_6e65d9cc",
+                  "prefix": "erp_stock_movements_unit_cost"
                 }
               ],
               "columns": {
@@ -25345,6 +25360,11 @@
                 "reservationId": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "unitCost": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
                   "nullable": true
                 }
               },
@@ -26838,7 +26858,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "26a7c6100a16079e7f537bb005d83d103039f62d95ba42985b29393818e9f004"
+    "storageHash": "2d8161700a3fae7c13e31c9bbc7e6871c714f7c75c3e510eff4a4ffc5f99f39e"
   },
   "execution": {
     "executionHash": "2738950b9f09e65d8be2ee4dc7db99c5d3e8812a02768f8af3520aa01aab1282",

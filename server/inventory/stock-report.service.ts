@@ -25,6 +25,7 @@ import { compareStockReportSku, STOCK_REPORT_CATEGORIES, STOCK_REPORT_SECTIONS }
 import { recordAuditEvent } from "../auth/audit.service";
 import { db } from "../core/database/client";
 import { AppError } from "../core/errors/app-error";
+import { fifoByProduct } from "./fifo";
 import { allocateDocumentNumber } from "./inventory.service";
 import { locationCodeFor } from "./stock-rules";
 
@@ -190,8 +191,11 @@ export async function loadStockReport(input: unknown, actorId: string, options: 
           ),
           lines as (select * from json_to_recordset(${lines}::json) as r("lineNo" int, product uuid, location uuid, delta numeric, target numeric)),
           moved as (
-            insert into erp_stock_movements (id, "documentId", "lineNo", "movementType", "productId", "locationId", bucket, "quantityDelta", "balanceAfter", "createdBy", "createdAt")
-            select gen_random_uuid(), doc.id, l."lineNo", ${type}, l.product, l.location, 'ON_HAND', l.delta, l.target, ${actor}::uuid, now() from doc, lines l
+            insert into erp_stock_movements (id, "documentId", "lineNo", "movementType", "productId", "locationId", bucket, "quantityDelta", "balanceAfter", "unitCost", "createdBy", "createdAt")
+            select gen_random_uuid(), doc.id, l."lineNo", ${type}, l.product, l.location, 'ON_HAND', l.delta, l.target,
+              -- FIFO (D-098): stock coming in costs the report's rate.
+              case when l.delta > 0 then (select nullif("unitPrice", 0) from erp_products where id = l.product) end,
+              ${actor}::uuid, now() from doc, lines l
             returning "productId"
           ),
           balanced as (
@@ -261,7 +265,7 @@ const pageNumber = (page: string | null) => Number(/(\d+)/.exec(page ?? "")?.[1]
 /* The stock report as the ERP holds it now, section by section. */
 export async function getStockReport() {
   const found = await rows<Record<string, string | null>>(db.runtime(), db.raw.sql`
-    select p.sku, p.name, p.description as section, p.unit, p."unitPrice"::text as price, p.material, p."logoType" as logo, p.finish, p.color,
+    select p.id::text as id, p.sku, p.name, p.description as section, p.unit, p."unitPrice"::text as price, p.material, p."logoType" as logo, p.finish, p.color,
       p.variant, p."itemType" as "itemType", p."unitWeightGrams"::text as grams,
       coalesce(sum(b."onHand"), 0)::text as quantity,
       coalesce(string_agg(distinct l.name, ', ') filter (where b."onHand" <> 0), '') as placement
@@ -271,9 +275,11 @@ export async function getStockReport() {
     where p.status <> 'ARCHIVED' and p.description = any(string_to_array(${SECTION_TITLES.join("|")}, '|'))
     group by p.id
   `.returnsRow({
-    sku: T, name: T, section: T, unit: T, price: T, material: T, logo: T, finish: T, color: T, variant: T, itemType: T, grams: T, quantity: T, placement: T,
+    id: T, sku: T, name: T, section: T, unit: T, price: T, material: T, logo: T, finish: T, color: T, variant: T, itemType: T, grams: T, quantity: T, placement: T,
   }).build());
 
+  // Unit price and amount are first in, first out (D-098): the oldest stock's cost and the value of what is left.
+  const fifo = await fifoByProduct(found.map((row) => row.id ?? ""));
   const sections = STOCK_REPORT_SECTIONS.map((section) => {
     const list = found.filter((row) => row.section === section.title)
       // Tapes in book page order, as the library is kept; everything else by SKU code.
@@ -282,7 +288,8 @@ export async function getStockReport() {
         const quantity = Number(row.quantity);
         const grams = row.grams ? Number(row.grams) : null;
         const rollMeters = section.kind === "chain" ? Number(/^([\d.]+)/.exec(row.variant ?? "")?.[1] ?? 0) || null : null;
-        const unitPrice = Number(row.price ?? 0);
+        const stock = fifo.get(row.id ?? "");
+        const unitPrice = stock && stock.onHand > 0 ? stock.fifoRate : Number(row.price ?? 0);
         const kg = section.kind === "pieces" ? (grams ? Number((quantity * grams / 1000).toFixed(3)) : null) : section.kind === "tape" ? quantity : null;
         return {
           sku: row.sku ?? "", name: row.name ?? "", logo: row.logo, material: row.material, unit: row.unit ?? "",
@@ -290,7 +297,7 @@ export async function getStockReport() {
           page: section.kind === "tape" ? row.itemType : null, rollType: section.kind === "chain" ? row.itemType : null, rollMeters,
           piecesPerKg: grams ? Number((1000 / grams).toFixed(2)) : null,
           quantity, kg, rolls: rollMeters ? Number((quantity / rollMeters).toFixed(3)) : null,
-          unitPrice, amount: Number((quantity * unitPrice).toFixed(2)), placement: row.placement || "",
+          unitPrice, amount: stock && stock.onHand > 0 ? stock.value : Number((quantity * unitPrice).toFixed(2)), placement: row.placement || "",
         };
       });
     const sum = (key: "quantity" | "kg" | "amount" | "rolls") => Number(list.reduce((total, row) => total + (row[key] ?? 0), 0).toFixed(3));

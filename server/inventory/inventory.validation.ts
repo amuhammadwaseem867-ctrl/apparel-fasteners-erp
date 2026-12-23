@@ -55,6 +55,8 @@ const documentLineSchema = z.object({
     .refine((value) => toScaledDecimal(value).scale <= 6, "Too many decimal places."),
   /* MATERIAL_ISSUE / FG_DISPATCH: consume this reservation. */
   reservationId: uuid.optional(),
+  /* Stock coming in: its price per unit, for FIFO costing (D-098). */
+  unitCost: z.number().finite().min(0).max(1000000000).optional(),
 });
 
 export const stockDocumentInputSchema = z

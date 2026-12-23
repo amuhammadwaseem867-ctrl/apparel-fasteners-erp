@@ -5,7 +5,8 @@
  *
  * Per gauge (the item's size: 4.5, 5 ...) and material, the average price
  * of the active items, weighted by the stock on hand (a plain average when
- * none is in stock), of:
+ * none is in stock). An item's price is its FIFO rate (D-098): what its
+ * oldest stock still on hand cost; with nothing in stock, its rate. Of:
  *   Tape          -> tape price per kg
  *   Top Stops     -> top stop per pc
  *   Bottom        -> bottom stop per pc
@@ -17,6 +18,7 @@
  */
 
 import { db } from "../core/database/client";
+import { fifoByProduct } from "../inventory/fifo";
 
 const T = "pg/text@1" as const;
 
@@ -29,7 +31,7 @@ export type RateSuggestion = {
   inStock: boolean;
 };
 
-type Row = { category: string; name: string; size: string; material: string; price: string; stock: string };
+type Row = { id: string; category: string; name: string; size: string; material: string; price: string; stock: string };
 
 const gaugeOf = (size: string, name: string) => {
   const match = /(\d+(?:\.\d+)?)/.exec(size || name);
@@ -48,11 +50,17 @@ function average(rows: Row[]) {
 
 export async function inventoryRateSuggestions(): Promise<RateSuggestion[]> {
   const found = (await db.runtime().query(db.raw.sql`
-    select p.category, p.name, coalesce(p.size, '') as size, coalesce(p.material, '') as material, p."unitPrice"::text as price,
+    select p.id::text as id, p.category, p.name, coalesce(p.size, '') as size, coalesce(p.material, '') as material, p."unitPrice"::text as price,
       coalesce((select sum(b."onHand") from erp_stock_balances b where b."productId" = p.id), 0)::text as stock
     from erp_products p
     where p.status = 'ACTIVE' and p.category in ('Tape', 'Top Stops', 'Bottom', 'Sliders', 'Pin Box', 'Two Pins')
-  `.returnsRow({ category: T, name: T, size: T, material: T, price: T, stock: T }).build())) as unknown as Row[];
+  `.returnsRow({ id: T, category: T, name: T, size: T, material: T, price: T, stock: T }).build())) as unknown as Row[];
+  // First in, first out: an item in stock is priced at its oldest stock's cost.
+  const fifo = await fifoByProduct(found.map((row) => row.id));
+  for (const row of found) {
+    const stock = fifo.get(row.id);
+    if (stock && stock.onHand > 0 && stock.fifoRate > 0) row.price = String(stock.fifoRate);
+  }
 
   const groups = new Map<string, Row[]>();
   for (const row of found) {

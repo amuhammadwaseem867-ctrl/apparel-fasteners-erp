@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'26a7c6100a16079e7f537bb005d83d103039f62d95ba42985b29393818e9f004'>;
+  StorageHashBase<'2d8161700a3fae7c13e31c9bbc7e6871c714f7c75c3e510eff4a4ffc5f99f39e'>;
 export type ExecutionHash =
   ExecutionHashBase<'2738950b9f09e65d8be2ee4dc7db99c5d3e8812a02768f8af3520aa01aab1282'>;
 export type ProfileHash =
@@ -1371,6 +1371,7 @@ export type FieldOutputTypes = {
       readonly productId: CodecTypes['pg/uuid@1']['output'];
       readonly quantityDelta: CodecTypes['pg/numeric@1']['output'];
       readonly reservationId: CodecTypes['pg/uuid@1']['output'] | null;
+      readonly unitCost: CodecTypes['pg/numeric@1']['output'] | null;
     };
     readonly StockReservation: {
       readonly consumedQuantity: CodecTypes['pg/numeric@1']['output'];
@@ -2660,6 +2661,7 @@ export type FieldInputTypes = {
       readonly productId: CodecTypes['pg/uuid@1']['input'];
       readonly quantityDelta: CodecTypes['pg/numeric@1']['input'];
       readonly reservationId: CodecTypes['pg/uuid@1']['input'] | null;
+      readonly unitCost: CodecTypes['pg/numeric@1']['input'] | null;
     };
     readonly StockReservation: {
       readonly consumedQuantity: CodecTypes['pg/numeric@1']['input'];
@@ -3949,6 +3951,7 @@ export type StorageColumnTypes = {
       readonly productId: CodecTypes['pg/uuid@1']['output'];
       readonly quantityDelta: CodecTypes['pg/numeric@1']['output'];
       readonly reservationId: CodecTypes['pg/uuid@1']['output'] | null;
+      readonly unitCost: CodecTypes['pg/numeric@1']['output'] | null;
     };
     readonly erp_stock_reservations: {
       readonly consumedQuantity: CodecTypes['pg/numeric@1']['output'];
@@ -5238,6 +5241,7 @@ export type StorageColumnInputTypes = {
       readonly productId: CodecTypes['pg/uuid@1']['input'];
       readonly quantityDelta: CodecTypes['pg/numeric@1']['input'];
       readonly reservationId: CodecTypes['pg/uuid@1']['input'] | null;
+      readonly unitCost: CodecTypes['pg/numeric@1']['input'] | null;
     };
     readonly erp_stock_reservations: {
       readonly consumedQuantity: CodecTypes['pg/numeric@1']['input'];
@@ -6757,6 +6761,7 @@ export namespace Models {
     productId: CodecTypes['pg/uuid@1']['output'];
     quantityDelta: CodecTypes['pg/numeric@1']['output'];
     reservationId: CodecTypes['pg/uuid@1']['output'] | null;
+    unitCost: CodecTypes['pg/numeric@1']['output'] | null;
     document: public_StockDocument;
     location: public_StorageLocation;
     product: public_Product;
@@ -15938,6 +15943,12 @@ type ContractBase = Omit<
                 readonly reservationId: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly unitCost: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
                   readonly nullable: true;
                   readonly many: false;
                 };
@@ -25189,6 +25200,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly unitCost: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/numeric@1' };
+              };
             };
             readonly relations: {
               readonly document: {
@@ -25244,6 +25259,7 @@ type ContractBase = Omit<
                 readonly productId: { readonly column: 'productId' };
                 readonly quantityDelta: { readonly column: 'quantityDelta' };
                 readonly reservationId: { readonly column: 'reservationId' };
+                readonly unitCost: { readonly column: 'unitCost' };
               };
             };
           };
