@@ -2213,3 +2213,7 @@ navigation.
 - Applied on live by the one-time migration route (D-091's applier, back
   for this migration), which in the same transaction gives every line that
   brought stock in so far the item's rate; removed afterwards.
+- Done 2026-12-23 on live: the migration applied (marker 2d816170…), 728
+  lines that brought stock in priced at their item's rate; a second call
+  reported "already up to date". The route was removed and the token
+  disabled; the applier stays in git history.
