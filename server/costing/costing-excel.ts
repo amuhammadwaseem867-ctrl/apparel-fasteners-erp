@@ -119,6 +119,8 @@ export async function costingHistoryWorkbook(query: unknown) {
     from erp_costing_records
     where (${filters.search} = '' or lower(coalesce("customerName", '') || ' ' || coalesce(reference, '') || ' ' || "recordNumber") like ${like})
       and (${filters.source} = '' or source = ${filters.source})
+      -- D-107: injection moulding costings (INJ-…) only under Injection moulding, and only they there.
+      and ((upper(coalesce(reference, '')) like 'INJ-%') = (${filters.business} = 'MOULDING'))
       and (${filters.from} = '' or "documentDate" >= ${filters.from})
       and (${filters.to} = '' or "documentDate" <= ${filters.to})
     order by "documentDate" desc, "recordNumber" desc

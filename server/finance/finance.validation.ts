@@ -113,6 +113,8 @@ export const invoiceQuerySchema = z.object({
   search: z.string().trim().max(120).default(""),
   /* D-100: the invoices list shows the archived (Aug–Dec 2026) invoices too, in one sequence. */
   includeArchive: z.enum(["true", "false", ""]).default(""),
+  /* D-107: injection moulding's invoices (INJ-… in the archive) are listed under Injection moulding only. */
+  business: z.enum(["", "MOULDING"]).default(""),
   page,
   pageSize,
 });

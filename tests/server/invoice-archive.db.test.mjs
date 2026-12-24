@@ -71,3 +71,30 @@ test("D-100: the invoices list shows archived invoices in the same date sequence
   const dates = all.map((item) => item.invoiceDate);
   assert.deepEqual(dates, [...dates].sort().reverse(), "newest first, ERP and archive in one sequence");
 });
+
+test("D-107: injection moulding invoices and costings are listed under Injection moulding only", async () => {
+  const { listInvoices } = await import("../../server/finance/finance.service.ts");
+  const { invoiceQuerySchema } = await import("../../server/finance/finance.validation.ts");
+  const { importInvoiceCostings, listCostingRecords, getMouldingCostRates, setMouldingCostRates } = await import("../../server/costing/costing.service.ts");
+  const [admin] = await db.runtime().query(db.raw.sql`select id::text as id from erp_users order by "createdAt" limit 1`.returnsRow({ id: "pg/text@1" }).build());
+  const run = Date.now().toString(36).toUpperCase();
+  const number = `INJ-T${run}`;
+  await importArchivedInvoices({ invoices: [{ number, kind: "SALES_TAX", date: "2026-09-07", customerName: "Moulding test", subtotal: 2700, taxTotal: 0, totalAmount: 2700,
+    lines: [{ description: "Wax Tag String", unit: "Pcs", quantity: 1000, rate: 2.7, amount: 2700 }] }] }, admin.id);
+  const list = (business) => listInvoices(invoiceQuerySchema.parse({ search: number, includeArchive: "true", business }));
+  assert.deepEqual((await list("")).invoices.map((row) => row.invoiceNumber), [], "not in the zipper invoices list");
+  assert.deepEqual((await list("MOULDING")).invoices.map((row) => row.invoiceNumber), [number]);
+
+  const saved = await getMouldingCostRates();
+  try {
+    await setMouldingCostRates({ rates: [{ code: "", name: "Wax String", names: "wax tag string", costPerPc: 2 }], notCosted: "" }, admin.id);
+    await importInvoiceCostings({ invoices: [{ number, date: "2026-09-07", customerName: "Moulding test", lines: [{ productName: "Wax Tag String", quantity: 1000, unit: "Pcs", amount: 2700 }] }] }, admin.id);
+    const costings = (business) => listCostingRecords({ search: number, business });
+    assert.equal((await costings("")).records.length, 0, "not in the zipper costing history");
+    const [record] = (await costings("MOULDING")).records;
+    assert.equal(Number(record.materialCost), 2000, "costed at the saved moulding rate");
+    assert.equal(Number(record.profit), 700);
+  } finally {
+    await setMouldingCostRates({ rates: saved.rates, notCosted: saved.notCosted }, admin.id);
+  }
+});

@@ -12,7 +12,7 @@ import { db } from "../core/database/client";
 import { AppError } from "../core/errors/app-error";
 import { allocateDocumentNumber } from "../inventory/inventory.service";
 import { getSalesOrder } from "../sales/sales.service";
-import { aluminiumFromBrass, DEFAULT_COSTING_RATES, DEFAULT_MOULDING_RATES, costOrder, type CostingRates } from "./costing-rules";
+import { aluminiumFromBrass, DEFAULT_COSTING_RATES, DEFAULT_MOULDING_RATES, costOrder, type CostingRates, type MouldingRates } from "./costing-rules";
 import { inventoryRateSuggestions, inventorySliderPrices, type RateSuggestion } from "./inventory-rates";
 import type { SliderPrice } from "./costing-rules";
 
@@ -72,16 +72,6 @@ export const costingRatesSchema = z.object({
   gauges: z.array(gaugeRatesSchema).min(1).max(20),
   // Saved before D-095: aluminium zippers start from the brass gauges' rates.
   aluminium: z.object({ packingPerPc: rate, gauges: z.array(aluminiumGaugeSchema).max(20) }).optional(),
-  // Saved before D-107: injection moulding takes the owner's sheet's rates.
-  moulding: z.object({
-    rates: z.array(z.object({
-      code: z.string().trim().max(40).default(""),
-      name: z.string().trim().min(1, "Each injection moulding rate needs a name.").max(80),
-      names: z.string().trim().max(400).default(""),
-      costPerPc: rate,
-    })).max(60),
-    notCosted: z.string().trim().max(400).default(""),
-  }).optional(),
 }).superRefine((value, context) => {
   const gauges = value.gauges.map((item) => item.gauge);
   if (new Set(gauges).size !== gauges.length) context.addIssue({ code: "custom", path: ["gauges"], message: "Each gauge only once." });
@@ -176,9 +166,49 @@ export function fillZeroRates<T extends CostingRates>(rates: T, suggestions: Rat
 
 /* The rates a costing uses: the month's (or general) rates, zeros taken from the inventory (D-102). */
 export async function costingRatesFor(month?: string | null, suggestions?: Promise<RateSuggestion[]>, sliders?: Promise<SliderPrice[]>) {
-  const [rates, found, sliderPrices] = await Promise.all([getCostingRates(month), suggestions ?? inventoryRateSuggestions(), sliders ?? inventorySliderPrices()]);
+  const [rates, found, sliderPrices, moulding] = await Promise.all([getCostingRates(month), suggestions ?? inventoryRateSuggestions(), sliders ?? inventorySliderPrices(), getMouldingCostRates()]);
   // Sliders sold alone are priced as their own kind in stock (DA, Man, SS ...) (D-102).
-  return { ...fillZeroRates(rates, found), sliderPrices };
+  // Injection moulding has its own cost rates, kept under Injection moulding (D-107).
+  return { ...fillZeroRates(rates, found), sliderPrices, moulding };
+}
+
+/*
+ * Injection moulding cost rates (D-107): tipping and tag string cost per
+ * piece, one set for all months, kept apart from the zipper rates under
+ * "moulding.cost-rates" and edited under Injection moulding. Until saved,
+ * the owner's sheet (Tag_String_cost.xlsx).
+ */
+const MOULDING_KEY = "moulding.cost-rates";
+export const mouldingCostRatesSchema = z.object({
+  rates: z.array(z.object({
+    code: z.string().trim().max(40).default(""),
+    name: z.string().trim().min(1, "Each rate needs an item name.").max(80),
+    names: z.string().trim().max(400).default(""),
+    costPerPc: rate,
+  })).max(60),
+  notCosted: z.string().trim().max(400).default(""),
+});
+
+export async function getMouldingCostRates(): Promise<MouldingRates & { configured?: boolean }> {
+  const row = await db.orm.public.AppSetting.where({ key: MOULDING_KEY }).first();
+  if (!row) return { ...DEFAULT_MOULDING_RATES, configured: false };
+  let raw: unknown = null;
+  try { raw = JSON.parse(row.value); } catch { raw = null; }
+  const parsed = mouldingCostRatesSchema.safeParse(raw);
+  if (!parsed.success) throw new AppError("The saved injection moulding cost rates are invalid; save them again.", { code: "SETTING_INVALID", status: 500 });
+  return { ...parsed.data, configured: true };
+}
+
+export async function setMouldingCostRates(value: unknown, actorId: string) {
+  const parsed = mouldingCostRatesSchema.safeParse(value);
+  if (!parsed.success) throw new AppError("Cost rates validation failed.", { code: "VALIDATION_FAILED", status: 400, details: parsed.error.issues });
+  await db.runtime().query(db.raw.sql`
+    insert into erp_app_settings (key, value, "updatedBy", "updatedAt") values (${MOULDING_KEY}, ${JSON.stringify(parsed.data)}, ${actorId}::uuid, now())
+    on conflict (key) do update set value = excluded.value, "updatedBy" = excluded."updatedBy", "updatedAt" = now()
+    returning key
+  `.returnsRow({ key: "pg/text@1" }).build() as never);
+  await recordAuditEvent({ actorId, action: "COSTING_RATES_UPDATED", entityType: "AppSetting", entityId: null, metadata: { key: MOULDING_KEY } });
+  return getMouldingCostRates();
 }
 
 /* One rates lookup per month for a run of costings; the inventory is read once. */
@@ -224,7 +254,6 @@ function readRates(value: string): CostingRates {
     gauges,
     // Saved before D-095: aluminium zippers as they were costed then (brass parts, packing, old chain rate).
     aluminium: parsed.data.aluminium ?? { packingPerPc: parsed.data.packingPerPc, gauges: gauges.map(aluminiumFromBrass) },
-    moulding: parsed.data.moulding ?? DEFAULT_MOULDING_RATES,
   };
 }
 
@@ -379,6 +408,8 @@ export const costingRecordQuerySchema = z.object({
   // A pasted long text is cut to 120 characters rather than refused (D-080).
   search: z.string().default("").transform((value) => value.trim().slice(0, 120)),
   source: z.enum(["", "QUICK", "INVOICE"]).default(""),
+  // D-107: "MOULDING" lists injection moulding costings only (INJ-… invoices).
+  business: z.enum(["", "MOULDING"]).default(""),
   from: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/).default(""),
   to: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/).default(""),
   page: z.coerce.number().int().min(1).max(1000).default(1),
@@ -396,6 +427,8 @@ export async function listCostingRecords(query: unknown) {
     from erp_costing_records
     where (${filters.search} = '' or lower(coalesce("customerName", '') || ' ' || coalesce(reference, '') || ' ' || "recordNumber") like ${like})
       and (${filters.source} = '' or source = ${filters.source})
+      -- D-107: injection moulding costings (INJ-…) only under Injection moulding, and only they there.
+      and ((upper(coalesce(reference, '')) like 'INJ-%') = (${filters.business} = 'MOULDING'))
       and (${filters.from} = '' or "documentDate" >= ${filters.from})
       and (${filters.to} = '' or "documentDate" <= ${filters.to})
     order by "documentDate" desc, "recordNumber" desc
@@ -413,6 +446,8 @@ export async function listCostingRecords(query: unknown) {
     from erp_costing_records
     where (${filters.search} = '' or lower(coalesce("customerName", '') || ' ' || coalesce(reference, '') || ' ' || "recordNumber") like ${like})
       and (${filters.source} = '' or source = ${filters.source})
+      -- D-107: injection moulding costings (INJ-…) only under Injection moulding, and only they there.
+      and ((upper(coalesce(reference, '')) like 'INJ-%') = (${filters.business} = 'MOULDING'))
       and (${filters.from} = '' or "documentDate" >= ${filters.from})
       and (${filters.to} = '' or "documentDate" <= ${filters.to})
   `.returnsRow({ count: "pg/text@1", revenue: "pg/text@1", materialCost: "pg/text@1", profit: "pg/text@1", noValue: "pg/text@1" }).build());

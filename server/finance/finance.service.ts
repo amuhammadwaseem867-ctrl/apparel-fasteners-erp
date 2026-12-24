@@ -794,6 +794,8 @@ export async function listInvoices(filters: InvoiceQuery, today = new Date().toI
       where ${filters.includeArchive} = 'true'
     ) x
     where (${filters.status} = '' or x.status = ${filters.status})
+      -- D-107: injection moulding invoices (INJ-… archived) only under Injection moulding, and only they there.
+      and ((x.source = 'ARCHIVE' and upper(x."invoiceNumber") like 'INJ-%') = (${filters.business} = 'MOULDING'))
       and (${filters.customerId ?? ""} = '' or x."customerId" = ${filters.customerId ?? ""})
       and (${filters.balance} = '' or (x.source = 'ERP' and x."inLedger" = 'true'))
       and (${filters.balance} <> 'open' or (x.status = 'ISSUED' and x.outstanding > 0))

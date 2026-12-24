@@ -2410,7 +2410,14 @@ navigation.
 
 - Owner: "injection moulding me tagstrings ki costing rates"
   (Tag_String_cost.xlsx) and "ye invoices hain" (INJ_Aug_to_Dec.zip).
-- Costing rates has an "Injection moulding (tipping, tag string)" section:
+- Owner then: "jo cheez injection moulding ki hai wo injection moulding me
+  aye". Injection moulding's menu has Moulding invoices (the INJ-…
+  archived invoices), Moulding costing (their costings, value, cost,
+  profit, Excel) and Moulding cost rates; the zipper Invoices list and
+  Costing history no longer show INJ-… documents, and the zipper Costing
+  rates page has no moulding rates. The moulding cost rates are one set for
+  all months, kept under "moulding.cost-rates", the owner's sheet until saved.
+- Moulding cost rates:
   per item its Item ID, name, the names it goes by on invoices and its cost
   per piece, from the owner's sheet: PP tipping china 0.50, TPU tipping
   1.50, ABS tipping natural / black / white 1.00, wax string 2.50, round tag
