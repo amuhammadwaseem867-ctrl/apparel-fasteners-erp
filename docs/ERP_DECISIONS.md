@@ -2473,3 +2473,5 @@ navigation.
   "Tipping" (and "tipu tipping") now takes TPU tipping's 1.50; longer
   names (ABS, rubber, PP …) still win. Saved costings change when
   Moulding costing's Recalculate is pressed.
+- Owner then: Uniworth's price / black tag string (24 cm) costs 0.169 a
+  piece. Its own rate now; nothing is "not costed" by default any more.

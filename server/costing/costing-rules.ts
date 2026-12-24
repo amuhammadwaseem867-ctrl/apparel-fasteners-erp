@@ -134,9 +134,10 @@ export const DEFAULT_MOULDING_RATES: MouldingRates = {
     { code: "TGS-M05-012", name: "Regular Tag String", names: "regular tag string, tag string, tagstring", costPerPc: 0.3 },
     { code: "TGS-M05-012", name: "Regular Tag String Natural", names: "regular tag string natural", costPerPc: 0.3 },
     { code: "TGS-M05-013", name: "Special Tag String", names: "special tag string", costPerPc: 0.7 },
+    // Owner (2026-12-24): Uniworth's price / black tag string (24 cm) 0.169 a piece.
+    { code: "", name: "Uniworth Price / Black Tag String", names: "price tag string, black tag string", costPerPc: 0.169 },
   ],
-  // Owner (D-107): Uniworth's price / black tag string (24 cm) is not costed for now.
-  notCosted: "price tag string, black tag string",
+  notCosted: "",
 };
 
 const words = (text: string) => ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
