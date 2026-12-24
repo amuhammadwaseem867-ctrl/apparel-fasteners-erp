@@ -120,10 +120,11 @@ export type MouldingRates = { rates: MouldingRate[]; notCosted: string };
 export const DEFAULT_MOULDING_RATES: MouldingRates = {
   rates: [
     { code: "TP-M05-011", name: "PP Tipping china", names: "pp tipping", costPerPc: 0.5 },
-    // Owner (D-107): rubber tipping is costed as TPU tipping.
-    { code: "TP-M05-011", name: "TPU Tipping", names: "tpu tipping, rubber tipping", costPerPc: 1.5 },
-    // Owner (D-107): transparent ABS tipping is costed as natural; ABS tipping with no colour too.
-    { code: "TP-M05-011", name: "ABS Tipping Natural", names: "abs tipping natural, abs tipping transparent, abs tipping", costPerPc: 1 },
+    { code: "TP-M05-011", name: "TPU Tipping", names: "tpu tipping", costPerPc: 1.5 },
+    // Owner (2026-12-24): rubber tipping 1.23 a piece.
+    { code: "TP-M05-011", name: "Rubber Tipping", names: "rubber tipping", costPerPc: 1.23 },
+    // Owner (2026-12-24): ABS tipping natural / transparent 0.40; ABS tipping with no colour too.
+    { code: "TP-M05-011", name: "ABS Tipping Natural / Transparent", names: "abs tipping natural, abs tipping transparent, abs tipping", costPerPc: 0.4 },
     { code: "TP-M05-011", name: "ABS Tipping Black", names: "abs tipping black, black abs tipping", costPerPc: 1 },
     { code: "TP-M05-011", name: "ABS Tipping White", names: "abs tipping white, white abs tipping", costPerPc: 1 },
     { code: "TGS-M05-012", name: "Wax String", names: "wax string, wax tag string, wax tagstring", costPerPc: 2.5 },

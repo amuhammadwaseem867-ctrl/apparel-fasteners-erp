@@ -2437,3 +2437,8 @@ navigation.
 - Done on live (2026-12-24): 18 documents archived and 18 costings saved;
   a second dry run found them all in place. The route was removed and the
   token disabled.
+- Owner then (2026-12-24): "abs tipping natural transparent 0.40, rubber
+  tipping 1.23". ABS tipping natural / transparent (and ABS tipping with
+  no colour) 0.40; rubber tipping its own rate, 1.23 (TPU stays 1.50). The
+  INJ-… costings are recalculated from Moulding costing (its own
+  Recalculate, INJ-… only); Costing history's Recalculate leaves them out.

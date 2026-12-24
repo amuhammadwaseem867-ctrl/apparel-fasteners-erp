@@ -83,7 +83,7 @@ export default function CostingHistory({ moulding = false }) {
       for (;;) {
         // A batch that takes over 90 seconds is stopped and reported, never left hanging.
         const response = await apiRequest("/api/costing/records/recalculate", {
-          method: "POST", body: JSON.stringify({ offset, limit: 10, from, to }), signal: AbortSignal.timeout(90000),
+          method: "POST", body: JSON.stringify({ offset, limit: 10, from, to, business: filters.business }), signal: AbortSignal.timeout(90000),
         }).catch((cause) => {
           throw cause?.name === "TimeoutError" ? new Error(`no answer from the server after 90 seconds at ${offset}`) : cause;
         });
@@ -145,7 +145,7 @@ export default function CostingHistory({ moulding = false }) {
           <p>{moulding ? "Injection moulding invoices (INJ-…) costed at the tipping and tag string cost rates: value, cost and profit. Rates: Costing rates → Injection moulding." : "Every saved costing, from quick costing or an invoice. Print any of them again; no order or invoice is made."}</p>
         </div>
         <div className="inv-header__actions">
-          {!moulding && can("sales:update") && <button type="button" className="inv-link-button" disabled={recalculating} onClick={recalculate}>{recalculating ? "Recalculating…" : month ? `Recalculate ${monthLabel(month)}` : filters.from || filters.to ? "Recalculate these dates" : "Recalculate with current rates"}</button>}
+          {can("sales:update") && <button type="button" className="inv-link-button" disabled={recalculating} onClick={recalculate}>{recalculating ? "Recalculating…" : month ? `Recalculate ${monthLabel(month)}` : filters.from || filters.to ? "Recalculate these dates" : "Recalculate with current rates"}</button>}
           <a className="inv-link-button" href={`/api/costing/records/excel?${new URLSearchParams(Object.entries(filters).filter(([key, value]) => key !== "page" && value !== "").map(([key, value]) => [key, String(value)]))}`} download title="Every costing in this list (all pages), with its cost items">Download Excel</a>
           {moulding ? <Link className="inv-link-button" href="/moulding/cost-rates">Moulding cost rates</Link> : <Link className="inv-link-button" href="/sales/costing-rates">Costing rates</Link>}
           {!moulding && <Link className="inv-link-button inv-link-button--primary" href="/sales/quick-costing">New quick costing</Link>}

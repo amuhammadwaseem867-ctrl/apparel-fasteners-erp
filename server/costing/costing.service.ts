@@ -623,6 +623,8 @@ export async function importInvoiceCostings(input: unknown, actorId: string) {
 export const recalculateSchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(50).default(20),
+  // D-107: injection moulding costings (INJ-…) are recalculated from Moulding costing, the rest from Costing history.
+  business: z.enum(["", "MOULDING"]).default(""),
   from: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/).default(""),
   to: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/).default(""),
 });
@@ -662,16 +664,18 @@ export function savedInvoice(record: { recordNumber: string; reference: string; 
 export async function recalculateInvoiceCostings(input: unknown, actorId: string) {
   const parsed = recalculateSchema.safeParse(input ?? {});
   if (!parsed.success) throw new AppError("Recalculate validation failed.", { code: "VALIDATION_FAILED", status: 400, details: parsed.error.issues });
-  const { offset, limit, from, to } = parsed.data;
+  const { offset, limit, from, to, business } = parsed.data;
   const ratesFor = ratesByMonth();
   const [{ total }] = await rows<{ total: string }>(db.runtime(), db.raw.sql`
     select count(*)::text as total from erp_costing_records
     where source = 'INVOICE' and (${from} = '' or "documentDate" >= ${from}) and (${to} = '' or "documentDate" <= ${to})
+      and ((upper(coalesce(reference, '')) like 'INJ-%') = (${business} = 'MOULDING'))
   `.returnsRow({ total: "pg/text@1" }).build());
   const batch = await rows<{ id: string; recordNumber: string; reference: string; documentDate: string; customerName: string; data: string }>(db.runtime(), db.raw.sql`
     select id::text as id, "recordNumber", coalesce(reference, '') as reference, "documentDate", coalesce("customerName", '') as "customerName", data
     from erp_costing_records
     where source = 'INVOICE' and (${from} = '' or "documentDate" >= ${from}) and (${to} = '' or "documentDate" <= ${to})
+      and ((upper(coalesce(reference, '')) like 'INJ-%') = (${business} = 'MOULDING'))
     order by "recordNumber" limit ${limit} offset ${offset}
   `.returnsRow({ id: "pg/text@1", recordNumber: "pg/text@1", reference: "pg/text@1", documentDate: "pg/text@1", customerName: "pg/text@1", data: "pg/text@1" }).build());
   // D-103: a line saved without its amount takes it from the same invoice in the archive (Invoices list),
