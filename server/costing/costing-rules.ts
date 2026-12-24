@@ -120,7 +120,8 @@ export type MouldingRates = { rates: MouldingRate[]; notCosted: string };
 export const DEFAULT_MOULDING_RATES: MouldingRates = {
   rates: [
     { code: "TP-M05-011", name: "PP Tipping china", names: "pp tipping", costPerPc: 0.5 },
-    { code: "TP-M05-011", name: "TPU Tipping", names: "tpu tipping", costPerPc: 1.5 },
+    // Owner (2026-12-24): a bare "Tipping" (Dock race, INJ-26-037) is TPU tipping.
+    { code: "TP-M05-011", name: "TPU Tipping", names: "tpu tipping, tipu tipping, tipping", costPerPc: 1.5 },
     // Owner (2026-12-24): rubber tipping 1.23 a piece.
     { code: "TP-M05-011", name: "Rubber Tipping", names: "rubber tipping", costPerPc: 1.23 },
     // Owner (2026-12-24): ABS tipping natural / transparent 0.40; ABS tipping with no colour too.

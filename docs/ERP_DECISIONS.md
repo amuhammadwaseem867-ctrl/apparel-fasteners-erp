@@ -2469,3 +2469,7 @@ navigation.
   101.PO.2608060010, a different order from INJ-26-049). Both added to
   Moulding invoices and Moulding costing the same way (INJ-26-036 not
   costed: Uniworth's price tag string); route removed, token disabled.
+- Owner then: Dock race's "Tipping" (INJ-26-037) is TPU tipping. A bare
+  "Tipping" (and "tipu tipping") now takes TPU tipping's 1.50; longer
+  names (ABS, rubber, PP …) still win. Saved costings change when
+  Moulding costing's Recalculate is pressed.

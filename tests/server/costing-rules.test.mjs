@@ -295,10 +295,10 @@ test("D-107: tipping and tag string are costed at the injection moulding rates",
   const lines = names.map((productName, index) => ({ lineNo: index + 1, productName, size: "24 cm", finish: null, quantity: 1000, unit: "Pcs", amount: 2000 }));
   const result = costOrder(lines, DEFAULT_COSTING_RATES, 10000);
   const cost = Object.fromEntries(result.sections.map((section) => [section.lines[0].productName, section.perPiece]));
-  assert.deepEqual(cost, { "Wax Tag String": 2.5, "ABS Tipping Transparent": 0.4, "Rubber Tipping": 1.23, "Tag String": 0.3, "ROUNG TAG STRING": 0.7 });
-  assert.deepEqual(result.skipped.map((row) => row.productName), ["UNIWORTH Price Tag String", "Tipping"], "Uniworth's price tag string is not costed; a bare Tipping has no rate");
-  assert.equal(Math.round(result.totals.materialCost * 100) / 100, 5130);
-  assert.equal(result.totals.revenue, 6000, "the two lines not costed (4,000) are left out of the revenue");
+  assert.deepEqual(cost, { "Wax Tag String": 2.5, "ABS Tipping Transparent": 0.4, "Rubber Tipping": 1.23, "Tag String": 0.3, "ROUNG TAG STRING": 0.7, Tipping: 1.5 });
+  assert.deepEqual(result.skipped.map((row) => row.productName), ["UNIWORTH Price Tag String"], "Uniworth's price tag string is not costed");
+  assert.equal(Math.round(result.totals.materialCost * 100) / 100, 6630);
+  assert.equal(result.totals.revenue, 8000, "the line not costed (2,000) is left out of the revenue");
   // Rates saved without the section, or with a changed rate.
   const changed = { ...DEFAULT_COSTING_RATES, moulding: { ...DEFAULT_COSTING_RATES.moulding, rates: [{ code: "", name: "Wax", names: "wax tag string", costPerPc: 2 }] } };
   assert.equal(costOrder(lines.slice(0, 1), changed, 2000).totals.materialCost, 2000);
