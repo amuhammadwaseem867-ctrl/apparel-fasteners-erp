@@ -2434,3 +2434,6 @@ navigation.
   sheet INJ-26-036 (no date, customer or prices; INJ-26-049 is its
   invoice) and INJ-25-043, which is AF7-26-0008 in the ERP (D-106).
   Nothing goes into the customer ledger (archive records only).
+- Done on live (2026-12-24): 18 documents archived and 18 costings saved;
+  a second dry run found them all in place. The route was removed and the
+  token disabled.
