@@ -105,7 +105,55 @@ export type CostingRates = {
   aluminium?: AluminiumRates;
   /* Sliders in the inventory, for sliders sold alone (D-102): their kind and price. */
   sliderPrices?: SliderPrice[];
+  /* Injection moulding (D-107): tipping and tag string cost per piece; missing on rates saved before it. */
+  moulding?: MouldingRates;
 };
+
+/*
+ * Injection moulding cost rates (D-107), from the owner's Tag_String_cost.xlsx.
+ * A line is costed at the rate one of whose "names" (comma separated) is in
+ * its item name; the longest name found wins, so "Round Tag String" wins
+ * over "Tag String". A line with a "not costed" word is left out.
+ */
+export type MouldingRate = { code: string; name: string; names: string; costPerPc: number };
+export type MouldingRates = { rates: MouldingRate[]; notCosted: string };
+export const DEFAULT_MOULDING_RATES: MouldingRates = {
+  rates: [
+    { code: "TP-M05-011", name: "PP Tipping china", names: "pp tipping", costPerPc: 0.5 },
+    // Owner (D-107): rubber tipping is costed as TPU tipping.
+    { code: "TP-M05-011", name: "TPU Tipping", names: "tpu tipping, rubber tipping", costPerPc: 1.5 },
+    // Owner (D-107): transparent ABS tipping is costed as natural; ABS tipping with no colour too.
+    { code: "TP-M05-011", name: "ABS Tipping Natural", names: "abs tipping natural, abs tipping transparent, abs tipping", costPerPc: 1 },
+    { code: "TP-M05-011", name: "ABS Tipping Black", names: "abs tipping black, black abs tipping", costPerPc: 1 },
+    { code: "TP-M05-011", name: "ABS Tipping White", names: "abs tipping white, white abs tipping", costPerPc: 1 },
+    { code: "TGS-M05-012", name: "Wax String", names: "wax string, wax tag string, wax tagstring", costPerPc: 2.5 },
+    { code: "TGS-M05-012", name: "Round Tag String", names: "round tag string, roung tag string", costPerPc: 0.7 },
+    // Owner (D-107): a plain "Tag String" is the regular one.
+    { code: "TGS-M05-012", name: "Regular Tag String", names: "regular tag string, tag string, tagstring", costPerPc: 0.3 },
+    { code: "TGS-M05-012", name: "Regular Tag String Natural", names: "regular tag string natural", costPerPc: 0.3 },
+    { code: "TGS-M05-013", name: "Special Tag String", names: "special tag string", costPerPc: 0.7 },
+  ],
+  // Owner (D-107): Uniworth's price / black tag string (24 cm) is not costed for now.
+  notCosted: "price tag string, black tag string",
+};
+
+const words = (text: string) => ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+const phrases = (list: string) => list.split(",").map((phrase) => words(phrase)).filter((phrase) => phrase.trim());
+/* Tipping, tag string, wax string: an injection moulding product (D-107). */
+export const isMoulding = (productName: string) => /tipp|tag\s*-?\s*string|wax\s*string/i.test(productName);
+export function mouldingRateFor(productName: string, rates: CostingRates): { rate?: MouldingRate; notCosted?: string } {
+  const moulding = rates.moulding ?? DEFAULT_MOULDING_RATES;
+  const name = words(productName);
+  const excluded = phrases(moulding.notCosted).find((phrase) => name.includes(phrase));
+  if (excluded) return { notCosted: excluded.trim() };
+  let best: { rate: MouldingRate; length: number } | null = null;
+  for (const rate of moulding.rates) {
+    for (const phrase of phrases(rate.names || rate.name)) {
+      if (name.includes(phrase) && (!best || phrase.length > best.length)) best = { rate, length: phrase.length };
+    }
+  }
+  return best ? { rate: best.rate } : {};
+}
 
 /* A slider in stock: its gauge, the words that name its kind (DA, Man, SS ...) and its price (D-102). */
 export type SliderPrice = { gauge: string; aluminium: boolean; words: string[]; price: number; stock: number };
@@ -181,6 +229,7 @@ export const DEFAULT_COSTING_RATES: CostingRates = {
     },
   ],
 };
+DEFAULT_COSTING_RATES.moulding = DEFAULT_MOULDING_RATES;
 DEFAULT_COSTING_RATES.aluminium = { packingPerPc: DEFAULT_COSTING_RATES.packingPerPc, gauges: DEFAULT_COSTING_RATES.gauges.map(aluminiumFromBrass) };
 
 export type CostingLineInput = {
@@ -246,7 +295,7 @@ export const hasCustomerChain = (productName: string) => usesOnlyAfParts(product
 export const isPlainTeeth = (productName: string) => /plain|common/i.test(productName);
 export const isPlatingJob = (productName: string) => isChainRoll(productName) && /plating/i.test(productName);
 
-export type ZipperEnd = "Open end" | "Close end" | "2-way open end" | "Chain roll" | "Tape" | "Slider" | "Pin";
+export type ZipperEnd = "Open end" | "Close end" | "2-way open end" | "Chain roll" | "Tape" | "Slider" | "Pin" | "Moulding";
 /* "Zipper ... with Customer Chain Roll", "(Use AF Chain Roll and Stopper)": a zipper that names its chain, not a chain roll sold. */
 const zipperNamingItsChain = (productName: string) => /\buse\s+af\b[^)]*chain/i.test(productName)
   || (hasCustomerChain(productName) && /zip|open|close|\b(2|two)[\s-]*way\b/i.test(productName));
@@ -301,6 +350,8 @@ export type CostedLine = CostingLineInput & {
   plainTeeth?: boolean;
   /* A slider sold alone priced as its own kind in stock (D-102). */
   sliderPrice?: number;
+  /* Injection moulding (D-107): the cost rate the line takes. */
+  mouldingRate?: MouldingRate;
 };
 
 export type CostItem = {
@@ -379,6 +430,20 @@ export function costLine(input: CostingLineInput, rates: CostingRates): { line?:
   const aluminiumTeeth = isAluminium(line.teethType ?? "");
   const customerSlider = /^\s*(none|no\b|nil|without|w\/o|customer)/i.test(line.slider ?? "") || hasNoSlider(line.slider ?? "");
   const named = `${line.productName}${aluminiumTeeth ? " (Aluminium)" : ""}`;
+  // Injection moulding products (D-107): pieces x their cost rate.
+  if (isMoulding(line.productName)) {
+    const found = mouldingRateFor(line.productName, rates);
+    if (found.notCosted) return skip(`Injection moulding: "${found.notCosted}" is not costed (Costing rates → Injection moulding).`);
+    if (!found.rate || !(found.rate.costPerPc > 0)) return skip("Injection moulding: no cost rate's name is in this item's name. Add it in Costing rates → Injection moulding.");
+    if (unitKind(line.unit) !== "piece") return skip(`Injection moulding in ${line.unit}: costed by pieces only.`);
+    if (!(line.quantity > 0)) return skip("No quantity.");
+    return {
+      line: {
+        ...line, gauge: "", end: "Moulding", material: "Brass", noSlider: true, chainSource: "full", countUnit: "Pcs", sizeCm: 0, cutCm: 0, meters: 0, rolls: 0,
+        tapeKg: 0, teethCm: 0, brassGramsPerZipper: 0, brassKg: 0, gapBrassKg: 0, plated: false, mouldingRate: found.rate,
+      },
+    };
+  }
   const gauge = gaugeOf(line.productName);
   const part = partOf(line.productName);
   // Loose sliders (SS, logo, DA, man sliders) differ too much from the puller rate: they are costed at their
@@ -472,6 +537,17 @@ function aluminiumRollItems(lines: CostedLine[], g: GaugeRates, rates: CostingRa
 
 export function costSection(lines: CostedLine[], rates: CostingRates): CostSection {
   const { gauge, end, material, countUnit, chainSource } = lines[0];
+  if (end === "Moulding") {
+    const rate = lines[0].mouldingRate!;
+    const pieces = sum(lines, (line) => line.quantity);
+    const items = [item(`moulding-${rate.name}`, rate.name, "Pcs", pieces, 0, rate.costPerPc, pieces)];
+    const totalExpense = sum(items, (row) => row.expense);
+    return {
+      gauge, end, material, countUnit, chainSource, customerSliders: 0, pieces, meters: 0, rolls: 0, tapeKg: 0, brassKg: 0, lines,
+      wastage: { kg: 0, rolls: 0, meters: 0, brassKg: 0, tapeKg: 0 }, scrap: { kg: 0, value: 0, perPiece: 0 },
+      items, totalExpense, rejectionValue: 0, materialCost: totalExpense, perPiece: pieces ? totalExpense / pieces : 0,
+    };
+  }
   const g = rates.gauges.find((itemRates) => itemRates.gauge === gauge)!;
   const pieces = sum(lines, (line) => line.quantity);
   const meters = sum(lines, (line) => line.meters);
@@ -555,7 +631,7 @@ export function costOrder(lines: CostingLineInput[], rates: CostingRates, revenu
   }
   const groups = new Map<string, CostedLine[]>();
   for (const line of costed) {
-    const key = `${line.gauge}|${line.end}|${line.material}|${line.countUnit}|${line.chainSource}`;
+    const key = `${line.gauge}|${line.end}|${line.material}|${line.countUnit}|${line.chainSource}|${line.mouldingRate?.name ?? ""}`;
     groups.set(key, [...(groups.get(key) ?? []), line]);
   }
   const sections = [...groups.values()]

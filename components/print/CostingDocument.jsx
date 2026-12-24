@@ -13,7 +13,7 @@ const n = (value, digits = 2) => Number(value ?? 0).toLocaleString("en-US", { mi
 const pkr = (value) => n(value, 2);
 
 /* "#5 Open end", "#5 Open end · Aluminium". */
-export const sectionLabel = (section) => `#${section.gauge} ${section.end}${section.material === "Aluminium" ? " · Aluminium" : ""}${
+export const sectionLabel = (section) => section.end === "Moulding" ? `Injection moulding · ${section.lines?.[0]?.mouldingRate?.name ?? ""}` : `#${section.gauge} ${section.end}${section.material === "Aluminium" ? " · Aluminium" : ""}${
   section.chainSource === "no-chain" ? " · customer's chain" : section.chainSource === "plating-only" ? " · plating job" : ""}`;
 
 const ISSUED_KEYS = ["tape", "brass", "aluminium-chain", "aluminium-teeth", "aluminium-teeth-plain", "bottom-stop", "pin-box", "two-way-pin-box", "puller", "top-stop"];
@@ -53,12 +53,24 @@ export function StockOutReceipt({ items, number, checkboxes = false }) {
 }
 
 function Section({ section, number }) {
-  const brass = section.material !== "Aluminium" && (section.chainSource ?? "full") === "full";
+  const brass = section.material !== "Aluminium" && (section.chainSource ?? "full") === "full" && section.end !== "Moulding";
   const unit = section.countUnit === "Mtr" ? "m" : "pcs";
   const g = section.lines[0];
+  // Injection moulding (D-107): pieces x the cost rate; no chain, brass or wastage.
+  const moulding = section.end === "Moulding";
   return (
     <>
-      <Af7Section number={`${number}.1`} title={`${sectionLabel(section)} · chain roll (tape) consumption`}>
+      {moulding && <Af7Section number={`${number}.1`} title={`${sectionLabel(section)} · lines`}>
+        <table className="af7__table">
+          <thead><tr><th>#</th><th>Item</th><th>Size</th><th>Qty (pcs)</th><th>Cost per pc</th></tr></thead>
+          <tbody>
+            {section.lines.map((line) => (
+              <tr key={line.lineNo}><td className="center">{line.lineNo}</td><td>{line.productName}</td><td>{line.size}</td><td className="num">{n(line.quantity, 0)}</td><td className="num">{n(line.mouldingRate?.costPerPc, 4)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </Af7Section>}
+      {!moulding && <Af7Section number={`${number}.1`} title={`${sectionLabel(section)} · chain roll (tape) consumption`}>
         <table className="af7__table">
           <thead><tr><th>#</th><th>Item / finish</th><th>Qty ({unit})</th><th>Size</th><th>Size (cm)</th><th>Cut (cm, with margin)</th><th>Meters</th><th>Rolls</th><th>Tape (kg)</th></tr></thead>
           <tbody>
@@ -78,9 +90,9 @@ function Section({ section, number }) {
             <tr className="af7__total-row"><td colSpan={2}>TOTAL</td><td className="num">{n(section.pieces, 0)}</td><td colSpan={3} /><td className="num">{n(section.meters, 3)}</td><td className="num">{n(section.rolls, 3)}</td><td className="num">{n(section.tapeKg, 3)}</td></tr>
           </tbody>
         </table>
-      </Af7Section>
+      </Af7Section>}
 
-      {brass && <Af7Section number={`${number}.2`} title="Brass per piece and complete order (teeth to teeth)">
+      {brass && !moulding && <Af7Section number={`${number}.2`} title="Brass per piece and complete order (teeth to teeth)">
         <table className="af7__table">
           <thead><tr><th>#</th><th>Teeth length (cm)</th><th>Qty</th><th>Meters per zipper</th><th>Brass per meter (g)</th><th>Per zipper (g)</th><th>Total brass (g)</th><th>Total brass (kg)</th></tr></thead>
           <tbody>
@@ -102,7 +114,7 @@ function Section({ section, number }) {
         {(section.end === "Open end" || section.end === "2-way open end") && <p className="af7__small" style={{ padding: "0 8px" }}>{section.end}: the teeth cut from the gap ({n(section.lines.reduce((sum, line) => sum + line.gapBrassKg, 0), 3)} kg brass) are recovered as scrap.</p>}
       </Af7Section>}
 
-      {brass && <Af7Section number={`${number}.3`} title="Wastage and recoverable brass scrap">
+      {brass && !moulding && <Af7Section number={`${number}.3`} title="Wastage and recoverable brass scrap">
         <table className="af7__table">
           <thead><tr><th>Wastage (kg)</th><th>Wastage in rolls</th><th>Wastage in meters</th><th>Brass wastage (kg)</th><th>Tape wastage (kg)</th><th>Brass scrap (kg)</th><th>Recoverable value (PKR)</th><th>Per piece</th></tr></thead>
           <tbody>
@@ -123,7 +135,7 @@ function Section({ section, number }) {
 
       {section.chainSource === "no-chain" && <p className="af7__small" style={{ padding: "0 8px" }}>The customer gives the chain roll: no tape, teeth or dyeing of ours.</p>}
       {section.chainSource === "plating-only" && <p className="af7__small" style={{ padding: "0 8px" }}>Plating job on the customer&rsquo;s chain: plating per meter only.</p>}
-      {!brass && (section.chainSource ?? "full") === "full" && <p className="af7__small" style={{ padding: "0 8px" }}>{section.end === "Chain roll"
+      {!brass && !moulding && (section.chainSource ?? "full") === "full" && <p className="af7__small" style={{ padding: "0 8px" }}>{section.end === "Chain roll"
         ? "Aluminium chain roll: made here from tape and aluminium teeth (grams per meter x teeth price per kg); no brass or scrap."
         : "Aluminium: the chain is bought ready-made, costed per meter; no tape, brass or scrap of ours."}</p>}
       {section.customerSliders > 0 && <p className="af7__small" style={{ padding: "0 8px" }}>Customer&rsquo;s sliders on {n(section.customerSliders, 0)} pcs: no slider cost.</p>}

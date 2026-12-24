@@ -158,7 +158,7 @@ export default function QuickCostingPage() {
               <tbody>
                 {result.sections.map((section) => (
                   <tr key={`${section.gauge}-${section.end}-${section.material}-${section.countUnit}`}>
-                    <td data-label="Gauge">#{section.gauge} {section.end}{section.material === "Aluminium" ? " · Aluminium" : ""}</td>
+                    <td data-label="Gauge">{section.end === "Moulding" ? `Injection moulding · ${section.lines?.[0]?.mouldingRate?.name ?? ""}` : `#${section.gauge} ${section.end}${section.material === "Aluminium" ? " · Aluminium" : ""}`}</td>
                     <td data-label="Pieces" className="inv-num">{n(section.pieces, 0)}</td>
                     <td data-label="Tape" className="inv-num">{n(section.meters)}</td>
                     <td data-label="Brass" className="inv-num">{n(section.brassKg, 3)}</td>

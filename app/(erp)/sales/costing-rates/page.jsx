@@ -75,7 +75,7 @@ const blankGauge = (gauge = "") => ({ gauge, ...Object.fromEntries(GAUGE_FIELDS.
 const blankAluminiumGauge = (gauge = "") => ({ gauge, ...Object.fromEntries(ALUMINIUM_GAUGE_FIELDS.map(([key]) => [key, 0])) });
 
 function RatesForm({ initial, editable, month, onSaved }) {
-  const [rates, setRates] = useState(() => ({ ...initial, platedText: initial.platedFinishes.join(", "), aluminiumPackingPerPc: initial.aluminium?.packingPerPc ?? initial.packingPerPc, aluminiumGauges: initial.aluminium?.gauges ?? [] }));
+  const [rates, setRates] = useState(() => ({ ...initial, platedText: initial.platedFinishes.join(", "), aluminiumPackingPerPc: initial.aluminium?.packingPerPc ?? initial.packingPerPc, aluminiumGauges: initial.aluminium?.gauges ?? [], mouldingRates: initial.moulding?.rates ?? [], mouldingNotCosted: initial.moulding?.notCosted ?? "" }));
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const setGlobal = (key) => (event) => setRates((current) => ({ ...current, [key]: event.target.value }));
@@ -131,6 +131,10 @@ function RatesForm({ initial, editable, month, onSaved }) {
         aluminium: {
           packingPerPc: Number(rates.aluminiumPackingPerPc),
           gauges: rates.aluminiumGauges.map((gauge) => ({ gauge: String(gauge.gauge), ...Object.fromEntries(ALUMINIUM_GAUGE_FIELDS.map(([key]) => [key, Number(gauge[key])])) })),
+        },
+        moulding: {
+          rates: rates.mouldingRates.map((row) => ({ code: String(row.code ?? ""), name: String(row.name ?? ""), names: String(row.names ?? ""), costPerPc: Number(row.costPerPc) })),
+          notCosted: rates.mouldingNotCosted,
         },
       };
       await apiRequest(`/api/costing/rates${month ? `?month=${month}` : ""}`, { method: "PUT", body: JSON.stringify(body) });
@@ -244,6 +248,36 @@ function RatesForm({ initial, editable, month, onSaved }) {
               ))}
             </tbody>
           </table>
+        </div>
+      </section>
+      <section className="inv-card">
+        <div className="inv-card__header">
+          <h2>Injection moulding (tipping, tag string)</h2>
+          {editable && <button type="button" className="inv-link-button" onClick={() => setRates((current) => ({ ...current, mouldingRates: [...current.mouldingRates, { code: "", name: "", names: "", costPerPc: 0 }] }))}>Add rate</button>}
+        </div>
+        <p className="inv-field__hint" style={{ padding: "0 16px" }}>Cost per piece. A tipping or tag string line is costed at the rate one of whose names is in its item name; the longest name found wins (&quot;round tag string&quot; before &quot;tag string&quot;). Lines with a &quot;not costed&quot; name are left out.</p>
+        <div className="inv-table-wrap">
+          <table className="inv-table">
+            <thead><tr><th>Item ID</th><th>Item</th><th>Names on invoices (comma separated)</th><th className="inv-num">Cost per pc (PKR)</th>{editable && <th />}</tr></thead>
+            <tbody>
+              {rates.mouldingRates.map((row, index) => {
+                const set = (key) => (event) => setRates((current) => ({ ...current, mouldingRates: current.mouldingRates.map((item, at) => (at === index ? { ...item, [key]: event.target.value } : item)) }));
+                return (
+                  <tr key={index}>
+                    <td data-label="Item ID"><input aria-label="Item ID" style={{ width: 120 }} disabled={!editable} value={row.code} onChange={set("code")} /></td>
+                    <td data-label="Item"><input aria-label="Item" required disabled={!editable} value={row.name} onChange={set("name")} /></td>
+                    <td data-label="Names"><input aria-label={`Names for ${row.name}`} style={{ width: "100%", minWidth: 260 }} disabled={!editable} value={row.names} onChange={set("names")} /></td>
+                    <td data-label="Cost per pc" className="inv-num"><input aria-label={`Cost per pc ${row.name}`} type="number" step="any" min="0" required disabled={!editable} style={{ width: 100 }} value={row.costPerPc} onChange={set("costPerPc")} /></td>
+                    {editable && <td><button type="button" className="inv-link-button" onClick={() => setRates((current) => ({ ...current, mouldingRates: current.mouldingRates.filter((_, at) => at !== index) }))}>Remove</button></td>}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div className="inv-field" style={{ padding: 16 }}>
+          <label htmlFor="cr-moulding-not">Not costed (names, comma separated)</label>
+          <input id="cr-moulding-not" disabled={!editable} value={rates.mouldingNotCosted} onChange={setGlobal("mouldingNotCosted")} />
         </div>
       </section>
       {message && <p className="inv-state inv-state--note" role="status">{message}</p>}

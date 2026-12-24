@@ -12,7 +12,7 @@ import { db } from "../core/database/client";
 import { AppError } from "../core/errors/app-error";
 import { allocateDocumentNumber } from "../inventory/inventory.service";
 import { getSalesOrder } from "../sales/sales.service";
-import { aluminiumFromBrass, DEFAULT_COSTING_RATES, costOrder, type CostingRates } from "./costing-rules";
+import { aluminiumFromBrass, DEFAULT_COSTING_RATES, DEFAULT_MOULDING_RATES, costOrder, type CostingRates } from "./costing-rules";
 import { inventoryRateSuggestions, inventorySliderPrices, type RateSuggestion } from "./inventory-rates";
 import type { SliderPrice } from "./costing-rules";
 
@@ -72,6 +72,16 @@ export const costingRatesSchema = z.object({
   gauges: z.array(gaugeRatesSchema).min(1).max(20),
   // Saved before D-095: aluminium zippers start from the brass gauges' rates.
   aluminium: z.object({ packingPerPc: rate, gauges: z.array(aluminiumGaugeSchema).max(20) }).optional(),
+  // Saved before D-107: injection moulding takes the owner's sheet's rates.
+  moulding: z.object({
+    rates: z.array(z.object({
+      code: z.string().trim().max(40).default(""),
+      name: z.string().trim().min(1, "Each injection moulding rate needs a name.").max(80),
+      names: z.string().trim().max(400).default(""),
+      costPerPc: rate,
+    })).max(60),
+    notCosted: z.string().trim().max(400).default(""),
+  }).optional(),
 }).superRefine((value, context) => {
   const gauges = value.gauges.map((item) => item.gauge);
   if (new Set(gauges).size !== gauges.length) context.addIssue({ code: "custom", path: ["gauges"], message: "Each gauge only once." });
@@ -214,6 +224,7 @@ function readRates(value: string): CostingRates {
     gauges,
     // Saved before D-095: aluminium zippers as they were costed then (brass parts, packing, old chain rate).
     aluminium: parsed.data.aluminium ?? { packingPerPc: parsed.data.packingPerPc, gauges: gauges.map(aluminiumFromBrass) },
+    moulding: parsed.data.moulding ?? DEFAULT_MOULDING_RATES,
   };
 }
 

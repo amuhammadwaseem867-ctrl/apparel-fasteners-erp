@@ -94,7 +94,7 @@ const title = (sheet: ExcelJS.Worksheet, row: number, text: string) => bar(sheet
 
 const day = (iso: string) => (iso ? new Date(`${iso}T00:00:00Z`) : null);
 const unitLabel = (section: MasterSection) => (section.countUnit === "Mtr" ? "MTR" : section.countUnit === "Kg" ? "KG" : "PCS");
-export const masterSectionTitle = (section: MasterSection) => `${section.gauge}#, ${section.end}${section.material === "Aluminium" ? " (Aluminium)" : ""}${
+export const masterSectionTitle = (section: MasterSection) => section.end === "Moulding" ? `Injection moulding, ${(section.lines?.[0] as { mouldingRate?: { name: string } } | undefined)?.mouldingRate?.name ?? ""}` : `${section.gauge}#, ${section.end}${section.material === "Aluminium" ? " (Aluminium)" : ""}${
   section.chainSource === "no-chain" ? " (customer's chain)" : section.chainSource === "plating-only" ? " (plating job)" : ""}`;
 
 /* Items handed out from the store for this section (the master sheet's stock-out receipt). */
@@ -119,7 +119,7 @@ export function writeMasterCosting(sheet: ExcelJS.Worksheet, start: number, cost
   for (const section of costing.sections) {
     const name = masterSectionTitle(section);
     const brass = section.material !== "Aluminium" && (section.chainSource ?? "full") === "full" && section.brassKg > 0;
-    const isPart = section.end === "Tape" || section.end === "Slider" || section.end === "Pin";
+    const isPart = section.end === "Tape" || section.end === "Slider" || section.end === "Pin" || section.end === "Moulding";
 
     // Section name.
     bar(sheet, row, name, 1, WIDTH, { bg: NAVY, white: true, size: 14 });

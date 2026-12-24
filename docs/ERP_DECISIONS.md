@@ -2404,3 +2404,26 @@ navigation.
   rounding under one paisa. A second dry run changed nothing; the route
   was removed and the token disabled. The customer ledger hides an
   invoice whose postings net to 0.
+
+
+## D-107 Injection moulding cost rates; moulding invoices Aug to Dec (2026-12-24)
+
+- Owner: "injection moulding me tagstrings ki costing rates"
+  (Tag_String_cost.xlsx) and "ye invoices hain" (INJ_Aug_to_Dec.zip).
+- Costing rates has an "Injection moulding (tipping, tag string)" section:
+  per item its Item ID, name, the names it goes by on invoices and its cost
+  per piece, from the owner's sheet: PP tipping china 0.50, TPU tipping
+  1.50, ABS tipping natural / black / white 1.00, wax string 2.50, round tag
+  string 0.70, regular tag string (and natural) 0.30, special tag string
+  0.70. A tipping or tag string line is costed as pieces x the rate whose
+  name is in its item name; the longest name found wins. Owner's choices:
+  ABS tipping transparent (and ABS tipping with no colour) = ABS natural;
+  rubber tipping = TPU; a plain "Tag String" = regular; Uniworth's price /
+  black tag string (24 cm) is not costed for now ("Not costed" names). A
+  bare "Tipping" has no rate and stays not costed. Rates saved before this
+  (general and monthly) take these rates until saved again.
+- The 20 files: 18 documents go into the Invoices list (archive, D-090)
+  as written and into Costing history at these rates. Left out: the order
+  sheet INJ-26-036 (no date, customer or prices; INJ-26-049 is its
+  invoice) and INJ-25-043, which is AF7-26-0008 in the ERP (D-106).
+  Nothing goes into the customer ledger (archive records only).

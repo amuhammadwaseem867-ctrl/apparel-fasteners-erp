@@ -28,7 +28,7 @@ const PCT = "0.0%;[Red]-0.0%";
 const bold = { bold: true };
 const STYLE = "TableStyleMedium2";
 
-export const sectionLabel = (section: Section) => `#${section.gauge} ${section.end}${section.material === "Aluminium" ? " · Aluminium" : ""}${
+export const sectionLabel = (section: Section) => section.end === "Moulding" ? `Injection moulding · ${(section.lines?.[0] as { mouldingRate?: { name: string } } | undefined)?.mouldingRate?.name ?? ""}` : `#${section.gauge} ${section.end}${section.material === "Aluminium" ? " · Aluminium" : ""}${
   section.chainSource === "no-chain" ? " · customer's chain" : section.chainSource === "plating-only" ? " · plating job" : ""}`;
 
 const typeOf = (source: string) => (source === "INVOICE" ? "Invoice" : "Quick");
