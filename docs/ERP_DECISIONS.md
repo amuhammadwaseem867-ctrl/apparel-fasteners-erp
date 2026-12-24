@@ -2463,3 +2463,9 @@ navigation.
   when a payment or credit note is recorded against it (void those first).
   An invoice is "in the ledger" only while the ledger carries an amount
   for it. Payments and credit notes keep their own void actions.
+- Owner then sent INJ-25-035 (PDF: FabIndustries, proforma, 6 Aug 2026,
+  black tag string 24 cm 17,000 x 1.50) and INJ-26-036 (Uniworth sales tax
+  invoice, 12 Aug 2026, price tag string 24 cm 100,000 x 3.20, PO
+  101.PO.2608060010, a different order from INJ-26-049). Both added to
+  Moulding invoices and Moulding costing the same way (INJ-26-036 not
+  costed: Uniworth's price tag string); route removed, token disabled.
