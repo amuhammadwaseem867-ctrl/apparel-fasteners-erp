@@ -81,6 +81,19 @@ export async function syncInvoiceLedger(tx: Tx, invoiceId: string, actorId: stri
   return { changed: Boolean(id) || active.length > 0, first: false };
 }
 
+/* Reverses the invoice's postings the ledger still carries (D-108); returns how many. */
+export async function removeInvoiceLedger(tx: Tx, invoiceId: string, actorId: string) {
+  const invoice = (await tx.orm.public.Invoice.where({ id: invoiceId }).first())!;
+  const entries = await tx.orm.public.JournalEntry.where({ sourceType: "Invoice", sourceId: invoiceId }).all();
+  const reversed = new Set(entries.map((entry) => entry.reversesEntryId).filter(Boolean));
+  const active = entries.filter((entry) => !entry.reversesEntryId && !reversed.has(entry.id));
+  for (const entry of active) {
+    await reverseEntryInTransaction(tx, entry.id, entry.entryDate, `Invoice ${invoice.invoiceNumber} taken out of the customer ledger`, actorId,
+      { type: "Invoice", id: invoiceId, event: `${entry.sourceEvent ?? "ISSUED"}-REMOVED-${entries.length + 1}` });
+  }
+  return active.length;
+}
+
 export async function postCreditNote(tx: Tx, creditNoteId: string, actorId: string) {
   const note = (await tx.orm.public.CreditNote.where({ id: creditNoteId }).first())!;
   return post(tx, note.creditDate, `Credit note ${note.creditNumber}`, { type: "CreditNote", id: creditNoteId, event: "POSTED" }, [

@@ -128,3 +128,60 @@ test("D-105: the customer ledger downloads as Excel with the same rows and balan
   assert.deepEqual(body.map((row) => Number(row[5])), ledger.rows.map((row) => Number(row.balance)), "the running balance, row by row");
   assert.equal(values[head + 1 + ledger.rows.length][0], "TOTAL");
 });
+
+test("D-108: an old ledger line is corrected or deleted, and the books follow; an invoice is taken out of the ledger and put back", async () => {
+  const { updateOldLedgerLine, deleteOldLedgerLine } = await import("../../server/finance/customer-account.service.ts");
+  const { removeInvoiceFromLedger, getInvoice } = await import("../../server/finance/finance.service.ts");
+  const old = await createCustomer({ code: `CE-${run}`, name: `Edit ${run}` }, actor);
+  await db.runtime().query(db.raw.sql`
+    insert into erp_customer_ledger_entries (id, "customerId", "lineNo", "entryDate", "dateMissing", reference, description, debit, credit) values
+      (gen_random_uuid(), ${old.id}::uuid, 1, '2025-01-10', false, 'AF-25-9', 'Metal Zipper', 50000, 0),
+      (gen_random_uuid(), ${old.id}::uuid, 2, '2025-02-01', true, null, 'Payment Received', 0, 20000)
+    returning id
+  `.returnsRow({ id: "pg/uuid@1" }).build());
+  const posted = async () => {
+    const [row] = await db.runtime().query(db.raw.sql`
+      select coalesce(sum(l.debit - l.credit), 0)::text as total from erp_journal_lines l
+      join erp_journal_entries e on e.id = l."entryId" join erp_ledger_accounts a on a.id = l."accountId"
+      where a."systemKey" = 'AR' and e."sourceType" = 'CustomerOpening' and e."sourceId" = ${old.id}::uuid
+    `.returnsRow({ total: "pg/text@1" }).build());
+    return Number(row.total);
+  };
+  let ledger = await getCustomerLedger(old.id);
+  const [invoiceLine, paymentLine] = ledger.rows;
+  assert.equal(invoiceLine.description, "Metal Zipper");
+
+  ledger = await updateOldLedgerLine(old.id, invoiceLine.sourceId, { date: "2025-01-15", reference: "AF-25-9", description: "Metal Zipper #5", debit: 45000, credit: 0 }, actor);
+  assert.deepEqual(ledger.rows.map((row) => [row.date, row.particulars, row.balance]), [["2025-01-15", "Metal Zipper #5", "45000.00"], ["2025-02-01", "Payment Received · date not in the sheet", "25000.00"]]);
+  assert.equal(await posted(), -5000, "the books take the 5,000 less");
+
+  ledger = await updateOldLedgerLine(old.id, paymentLine.sourceId, { date: "2025-02-03", reference: "", description: "Payment Received", debit: 0, credit: 20000 }, actor);
+  assert.equal(ledger.rows[1].particulars, "Payment Received", "a dated line is no longer marked undated");
+  assert.equal(await posted(), -5000, "a date change alone posts nothing");
+
+  ledger = await deleteOldLedgerLine(old.id, paymentLine.sourceId, actor);
+  assert.deepEqual(ledger.rows.map((row) => row.balance), ["45000.00"]);
+  assert.equal(await posted(), 15000, "the deleted payment's 20,000 back on the books");
+  await assert.rejects(() => updateOldLedgerLine(old.id, invoiceLine.sourceId, { date: "2025-01-15", description: "x", debit: 0, credit: 0 }, actor), (error) => error.code === "VALIDATION_FAILED");
+  await assert.rejects(() => deleteOldLedgerLine(ctx.other.id, invoiceLine.sourceId, actor), (error) => error.code === "LEDGER_LINE_NOT_FOUND", "another customer's line");
+
+  // An ERP invoice: out of the ledger, then back with Update customer ledger.
+  const created = await createManualInvoice(manualInvoiceSchema.parse({
+    idempotencyKey: randomUUID(), paymentTermsDays: 30, invoiceType: "NON_TAX",
+    sheet: { customerId: old.id, orderDate: "2026-10-05", lines: [{ product: "#5 Metal Zipper", size: "20 Inch", unit: "Pcs", quantity: 100, unitPrice: 50 }] },
+  }), actor);
+  await changeInvoice(created.id, "issue", "", actor);
+  await updateInvoiceLedger(created.id, actor);
+  assert.equal((await getCustomerAccount(old.id)).summary.balance, "50000.00");
+  const out = await removeInvoiceFromLedger(created.id, actor);
+  assert.deepEqual([out.inLedger, out.ledgerUpToDate], [false, false]);
+  assert.ok(!(await getCustomerLedger(old.id)).rows.some((row) => row.kind === "INVOICE"), "no longer in the ledger");
+  assert.equal((await getCustomerAccount(old.id)).summary.balance, "45000.00");
+  await assert.rejects(() => removeInvoiceFromLedger(created.id, actor), (error) => error.code === "INVOICE_NOT_IN_LEDGER");
+  const back = await updateInvoiceLedger(created.id, actor);
+  assert.equal(back.inLedger, true);
+  assert.equal((await getCustomerAccount(old.id)).summary.balance, "50000.00");
+  await receipt({ customerId: old.id, invoiceId: created.id, amount: 1000, receiptDate: "2026-10-10" });
+  await assert.rejects(() => removeInvoiceFromLedger(created.id, actor), (error) => error.code === "INVOICE_HAS_PAYMENTS");
+  assert.equal((await getInvoice(created.id)).inLedger, true);
+});

@@ -56,7 +56,8 @@ export async function getCustomerAccount(customerId: string) {
       -- D-104: what the customer ledger carries for the invoice, and whether it is in it.
       coalesce((select sum(jl.debit - jl.credit) from erp_journal_entries je join erp_journal_lines jl on jl."entryId" = je.id
         join erp_ledger_accounts la on la.id = jl."accountId" where je."sourceType" = 'Invoice' and je."sourceId" = i.id and la."systemKey" = 'AR'), 0)::text as ledger,
-      exists (select 1 from erp_journal_entries je where je."sourceType" = 'Invoice' and je."sourceId" = i.id)::text as "inLedger"
+      (coalesce((select sum(jl.debit - jl.credit) from erp_journal_entries je join erp_journal_lines jl on jl."entryId" = je.id
+        join erp_ledger_accounts la on la.id = jl."accountId" where je."sourceType" = 'Invoice' and je."sourceId" = i.id and la."systemKey" = 'AR'), 0) <> 0)::text as "inLedger"
     from erp_invoices i
     where i."customerId" = ${customerId}::uuid
     order by i."invoiceDate" desc, i."createdAt" desc
@@ -155,4 +156,86 @@ export async function setOpeningBalance(customerId: string, input: OpeningBalanc
     }, tx);
   });
   return getCustomerAccount(customerId);
+}
+
+/*
+ * Old ledger lines (D-108): a line of the previous customer ledger (from the
+ * owner's Excel, D-092 / D-106) can be corrected (date, ref. no.,
+ * particulars, debit, credit) or deleted. The books follow: a change in what
+ * the line adds to the balance is posted to the customer's old balance entry
+ * (Dr Accounts receivable / Cr Owner's equity, or the reverse), one entry per
+ * change, as when the old balance is changed.
+ */
+const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+export type OldLedgerLineInput = { date: string; reference?: string; description: string; debit: number; credit: number };
+
+function checkLine(input: OldLedgerLineInput) {
+  const fail = (message: string): never => { throw new AppError(message, { code: "VALIDATION_FAILED", status: 400 }); };
+  if (!isoDate.test(String(input?.date ?? "")) || Number.isNaN(Date.parse(`${input.date}T00:00:00Z`))) fail("Give a date.");
+  const description = String(input.description ?? "").trim();
+  if (!description || description.length > 300) fail("Give the particulars (up to 300 characters).");
+  const reference = String(input.reference ?? "").trim();
+  if (reference.length > 80) fail("The ref. no. is too long.");
+  const debit = Number(input.debit);
+  const credit = Number(input.credit);
+  if (!Number.isFinite(debit) || !Number.isFinite(credit) || debit < 0 || credit < 0) fail("Debit and credit must be 0 or more.");
+  if (debit === 0 && credit === 0) fail("Give a debit or a credit; to remove the line, delete it.");
+  return { date: input.date, description, reference, debit: money(String(debit)), credit: money(String(credit)) };
+}
+
+async function postOldLineChange(tx: Tx, customerId: string, before: string, after: string, date: string, what: string, actorId: string) {
+  const change = compareMoney(after, before);
+  if (change === 0) return;
+  const [count] = await rows<{ count: string }>(tx, db.raw.sql`
+    select count(*)::text as count from erp_journal_entries where "sourceType" = 'CustomerOpening' and "sourceId" = ${customerId}::uuid
+  `.returnsRow({ count: "pg/text@1" }).build());
+  const value = change > 0 ? subtractMoney(after, before) : subtractMoney(before, after);
+  await postEntry(tx, {
+    date,
+    description: `Old ledger line ${what}`,
+    source: { type: "CustomerOpening", id: customerId, event: `CHANGE-${Number(count.count) + 1}` },
+    lines: change > 0
+      ? [{ account: "AR", debit: value }, { account: "OWNER_EQUITY", credit: value }]
+      : [{ account: "OWNER_EQUITY", debit: value }, { account: "AR", credit: value }],
+  }, actorId);
+}
+
+async function lockOldLine(tx: Tx, customerId: string, entryId: string) {
+  if (!UUID.test(entryId)) throw new AppError("Ledger line not found.", { code: "LEDGER_LINE_NOT_FOUND", status: 404 });
+  const [line] = await rows<Record<string, string>>(tx, db.raw.sql`
+    select id::text as id, "entryDate" as date, coalesce(reference, '') as reference, description, debit::text as debit, credit::text as credit
+    from erp_customer_ledger_entries where id = ${entryId}::uuid and "customerId" = ${customerId}::uuid for update
+  `.returnsRow({ id: "pg/text@1", date: "pg/text@1", reference: "pg/text@1", description: "pg/text@1", debit: "pg/text@1", credit: "pg/text@1" }).build());
+  if (!line) throw new AppError("Ledger line not found.", { code: "LEDGER_LINE_NOT_FOUND", status: 404 });
+  return line;
+}
+
+export async function updateOldLedgerLine(customerId: string, entryId: string, input: OldLedgerLineInput, actorId: string) {
+  await findCustomer(customerId);
+  const next = checkLine(input);
+  await db.transaction(async (tx) => {
+    const line = await lockOldLine(tx, customerId, entryId);
+    await rows(tx, db.raw.sql`
+      update erp_customer_ledger_entries set "entryDate" = ${next.date}, "dateMissing" = false, reference = nullif(${next.reference}, ''),
+        description = ${next.description}, debit = ${next.debit}::numeric, credit = ${next.credit}::numeric
+      where id = ${entryId}::uuid returning id::text as id
+    `.returnsRow({ id: "pg/text@1" }).build());
+    const before = subtractMoney(cash(line.debit), cash(line.credit));
+    const after = subtractMoney(next.debit, next.credit);
+    await postOldLineChange(tx, customerId, before, after, next.date, `${line.reference || line.description} changed (${before} to ${after})`, actorId);
+    await recordAuditEvent({ actorId, action: "CUSTOMER_LEDGER_LINE_UPDATED", entityType: "Customer", entityId: customerId, metadata: { entryId, from: line, to: next } }, tx);
+  });
+  return getCustomerLedger(customerId);
+}
+
+export async function deleteOldLedgerLine(customerId: string, entryId: string, actorId: string) {
+  await findCustomer(customerId);
+  await db.transaction(async (tx) => {
+    const line = await lockOldLine(tx, customerId, entryId);
+    await rows(tx, db.raw.sql`delete from erp_customer_ledger_entries where id = ${entryId}::uuid returning id::text as id`.returnsRow({ id: "pg/text@1" }).build());
+    const before = subtractMoney(cash(line.debit), cash(line.credit));
+    await postOldLineChange(tx, customerId, before, "0.00", line.date, `${line.reference || line.description} deleted (${before})`, actorId);
+    await recordAuditEvent({ actorId, action: "CUSTOMER_LEDGER_LINE_DELETED", entityType: "Customer", entityId: customerId, metadata: { line } }, tx);
+  });
+  return getCustomerLedger(customerId);
 }

@@ -76,6 +76,7 @@ export async function ledgerItems(runner: Runner, customerIds: string[]) {
       date: row.date!, kind, reference: row.reference ?? "", particulars,
       debit: cash(row.debit), credit: cash(row.credit), at: row.at ?? "", sourceId: row.sourceId,
       ...(documentId ? { documentId } : {}),
+      ...(kind === "OLD" ? { description: row.particulars ?? "" } : {}),
     };
     const list = byCustomer.get(row.customerId!) ?? [];
     list.push(item);

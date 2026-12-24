@@ -18,7 +18,7 @@ import { AppError } from "../core/errors/app-error";
 import { findSqlQueryError } from "../core/errors/database-errors";
 import { normalizeDecimalString, subtractDecimalStrings, toPlainDecimalString } from "../core/utils/decimal";
 import { allocateDocumentNumber, type Tx } from "../inventory/inventory.service";
-import { postCreditNote, postCustomerReceipt, reverseCustomerReceipt, syncInvoiceLedger } from "../ledger/postings";
+import { postCreditNote, postCustomerReceipt, reverseCustomerReceipt, removeInvoiceLedger, syncInvoiceLedger } from "../ledger/postings";
 import {
   AGING_BUCKETS,
   addDays,
@@ -74,7 +74,8 @@ async function balances(runner: Runner, invoiceId: string) {
         where je."sourceType" = 'Invoice' and je."sourceId" = ${invoiceId}::uuid and la."systemKey" = 'AR')::text as ledger,
       exists (select 1 from erp_journal_entries je where je."sourceType" = 'Invoice' and je."sourceId" = ${invoiceId}::uuid)::text as "inLedger"
   `.returnsRow({ credited: "pg/text@1", received: "pg/text@1", ledger: "pg/text@1", inLedger: "pg/text@1" }).build());
-  return { credited: cash(row.credited), received: cash(row.received), ledgerAmount: cash(row.ledger), inLedger: row.inLedger === "true" };
+  // An invoice taken out of the customer ledger (its posting reversed, D-108) is not in it.
+  return { credited: cash(row.credited), received: cash(row.received), ledgerAmount: cash(row.ledger), inLedger: row.inLedger === "true" && compareMoney(cash(row.ledger), "0") !== 0 };
 }
 
 async function lockInvoice(tx: Tx, invoiceId: string) {
@@ -365,6 +366,30 @@ export async function updateInvoiceLedger(id: string, actorId: string) {
     if (result.changed) {
       await recordAuditEvent({ actorId, action: "INVOICE_LEDGER_UPDATED", entityType: "Invoice", entityId: id, metadata: { invoiceNumber: row.invoiceNumber, first: result.first } }, tx);
     }
+  });
+  return getInvoice(id);
+}
+
+/*
+ * Takes a confirmed invoice out of the customer ledger (D-108): its posting
+ * is reversed on its own date, so the ledger and the accounts no longer
+ * carry it. The invoice itself stays; Update customer ledger puts it back.
+ * Not when payments or credit notes are recorded against it.
+ */
+export async function removeInvoiceFromLedger(id: string, actorId: string) {
+  if (!UUID.test(id)) invoiceNotFound();
+  await db.transaction(async (tx) => {
+    const [row] = await rows<{ status: string; invoiceNumber: string }>(tx, db.raw.sql`
+      select status, "invoiceNumber" from erp_invoices where id = ${id}::uuid for update
+    `.returnsRow({ status: "pg/text@1", invoiceNumber: "pg/text@1" }).build());
+    if (!row) invoiceNotFound();
+    const current = await balances(tx, id);
+    if (!current.inLedger) throw new AppError("This invoice is not in the customer ledger.", { code: "INVOICE_NOT_IN_LEDGER", status: 409 });
+    if (compareMoney(current.credited, "0") > 0 || compareMoney(current.received, "0") > 0) {
+      throw new AppError("Payments or credit notes are recorded against this invoice: void them first, then take it out of the ledger.", { code: "INVOICE_HAS_PAYMENTS", status: 409 });
+    }
+    const removed = await removeInvoiceLedger(tx, id, actorId);
+    await recordAuditEvent({ actorId, action: "INVOICE_LEDGER_REMOVED", entityType: "Invoice", entityId: id, metadata: { invoiceNumber: row.invoiceNumber, reversed: removed } }, tx);
   });
   return getInvoice(id);
 }
@@ -776,7 +801,7 @@ export async function listInvoices(filters: InvoiceQuery, today = new Date().toI
         s."shipmentNumber", i."createdAt",
         -- D-104: owed is what the customer ledger carries for the invoice, less credits and payments.
         coalesce(p.amount, 0) - coalesce(cn.total, 0) - coalesce(r.total, 0) as outstanding, 'ERP' as source,
-        (p.id is not null)::text as "inLedger", coalesce(p.amount, 0)::text as "ledgerAmount"
+        (coalesce(p.amount, 0) <> 0)::text as "inLedger", coalesce(p.amount, 0)::text as "ledgerAmount"
       from erp_invoices i
       left join (select je."sourceId" as id, sum(jl.debit - jl.credit) as amount from erp_journal_entries je join erp_journal_lines jl on jl."entryId" = je.id join erp_ledger_accounts la on la.id = jl."accountId" where je."sourceType" = 'Invoice' and la."systemKey" = 'AR' group by je."sourceId") p on p.id = i.id
       join erp_customers c on c.id = i."customerId"

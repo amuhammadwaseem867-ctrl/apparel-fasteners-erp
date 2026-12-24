@@ -60,10 +60,72 @@ function OpeningBalanceDialog({ customer, onClose, onDone }) {
   );
 }
 
-function Ledger({ customerId, version }) {
+/* Correct an old ledger line (D-108): date, ref. no., particulars, debit, credit. */
+function LedgerLineDialog({ customerId, row, onClose, onDone }) {
+  const [values, setValues] = useState({ date: row.date || today(), reference: row.reference ?? "", description: row.description ?? row.particulars ?? "", debit: Number(row.debit) || 0, credit: Number(row.credit) || 0 });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const set = (field) => (event) => setValues((current) => ({ ...current, [field]: event.target.value }));
+  async function submit(event) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      await apiRequest(`/api/customers/${customerId}/ledger/lines/${row.sourceId}`, { method: "PATCH", body: JSON.stringify({ ...values, debit: Number(values.debit), credit: Number(values.credit) }) });
+      onDone(`${values.reference || "The line"} saved.`);
+    } catch (cause) {
+      setError(cause.message);
+      setSaving(false);
+    }
+  }
+  return (
+    <Modal open onClose={saving ? undefined : onClose} title="Edit ledger line" description="A line of the previous customer ledger. The balance and the accounts follow the change." size="medium">
+      <form className="inv-dialog" onSubmit={submit}>
+        <div className="inv-dialog__grid">
+          <div className="inv-field"><label htmlFor="ll-date">Date *</label><input id="ll-date" type="date" required value={values.date} onChange={set("date")} /></div>
+          <div className="inv-field"><label htmlFor="ll-ref">Ref. no.</label><input id="ll-ref" maxLength={80} value={values.reference} onChange={set("reference")} /></div>
+        </div>
+        <div className="inv-field"><label htmlFor="ll-desc">Particulars *</label><input id="ll-desc" required maxLength={300} value={values.description} onChange={set("description")} /></div>
+        <div className="inv-dialog__grid">
+          <div className="inv-field"><label htmlFor="ll-debit">Debit</label><input id="ll-debit" type="number" step="0.01" min="0" value={values.debit} onChange={set("debit")} /></div>
+          <div className="inv-field"><label htmlFor="ll-credit">Credit</label><input id="ll-credit" type="number" step="0.01" min="0" value={values.credit} onChange={set("credit")} /></div>
+        </div>
+        {error && <p className="inv-dialog__error" role="alert">{error}</p>}
+        <div className="inv-dialog__actions">
+          <Button variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button>
+          <Button type="submit" variant="primary" loading={saving}>Save line</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function Ledger({ customerId, version, editable, onChanged }) {
   const [period, setPeriod] = useState({ from: "", to: "" });
   const ledger = useApiData(`/api/customers/${customerId}/ledger${toQuery({ ...period, v: version })}`);
   const data = ledger.data;
+  const [editing, setEditing] = useState(null);
+  const [busy, setBusy] = useState("");
+  const [message, setMessage] = useState("");
+  const done = (text) => { setEditing(null); setMessage(text); onChanged(); };
+
+  async function remove(row) {
+    const invoice = row.kind === "INVOICE";
+    const question = invoice
+      ? `Take invoice ${row.reference} out of the customer ledger? The invoice stays; "Update customer ledger" on it puts it back.`
+      : `Delete the line ${row.reference || row.particulars} (${formatAmount(row.debit !== "0.00" ? row.debit : row.credit)}) from the ledger?`;
+    if (!window.confirm(question)) return;
+    setBusy(row.sourceId);
+    setMessage("");
+    try {
+      await apiRequest(invoice ? `/api/finance/invoices/${row.sourceId}/ledger` : `/api/customers/${customerId}/ledger/lines/${row.sourceId}`, { method: "DELETE" });
+      done(invoice ? `${row.reference} taken out of the ledger.` : `${row.reference || "The line"} deleted.`);
+    } catch (cause) {
+      setMessage(cause.message);
+    } finally {
+      setBusy("");
+    }
+  }
   return (
     <section className="inv-card" id="ledger">
       <div className="inv-card__header">
@@ -75,10 +137,12 @@ function Ledger({ customerId, version }) {
         <div className="inv-field"><label htmlFor="lg-from">From</label><input id="lg-from" type="date" value={period.from} onChange={(event) => setPeriod((current) => ({ ...current, from: event.target.value }))} /></div>
         <div className="inv-field"><label htmlFor="lg-to">To</label><input id="lg-to" type="date" value={period.to} onChange={(event) => setPeriod((current) => ({ ...current, to: event.target.value }))} /></div>
       </div>
+      {message && <p className="inv-state inv-state--note" role="status">{message}</p>}
+      {editing && <LedgerLineDialog customerId={customerId} row={editing} onClose={() => setEditing(null)} onDone={done} />}
       {ledger.error ? <p className="inv-state inv-state--error" role="alert">{ledger.error}</p> : !data ? <p className="inv-state" role="status">Loading ledger…</p> : data.rows.length === 0 ? <p className="inv-state">No entries yet.</p> : (
         <div className="inv-table-wrap">
           <table className="inv-table">
-            <thead><tr><th>Date</th><th>Ref. no.</th><th>Particulars</th><th className="inv-num">Debit</th><th className="inv-num">Credit</th><th className="inv-num">Balance</th></tr></thead>
+            <thead><tr><th>Date</th><th>Ref. no.</th><th>Particulars</th><th className="inv-num">Debit</th><th className="inv-num">Credit</th><th className="inv-num">Balance</th>{editable && <th>Change</th>}</tr></thead>
             <tbody>
               {data.rows.map((row, index) => (
                 <tr key={`${row.kind}-${row.sourceId ?? index}`}>
@@ -88,6 +152,18 @@ function Ledger({ customerId, version }) {
                   <td data-label="Debit" className="inv-num">{amount(row.debit)}</td>
                   <td data-label="Credit" className="inv-num">{amount(row.credit)}</td>
                   <td data-label="Balance" className="inv-num">{balance(row.balance)}</td>
+                  {editable && (
+                    <td data-label="Change">
+                      {row.kind === "OLD" && <>
+                        <button type="button" className="inv-link-button" onClick={() => setEditing(row)}>Edit</button>{" "}
+                        <button type="button" className="inv-link-button" disabled={busy === row.sourceId} onClick={() => remove(row)}>Delete</button>
+                      </>}
+                      {row.kind === "INVOICE" && <>
+                        <Link className="inv-link-button" href={`/finance/invoices/${row.sourceId}`} title="Edit the invoice (date, lines), then Update customer ledger">Edit</Link>{" "}
+                        <button type="button" className="inv-link-button" disabled={busy === row.sourceId} onClick={() => remove(row)} title="Take the invoice out of the customer ledger">Delete</button>
+                      </>}
+                    </td>
+                  )}
                 </tr>
               ))}
               <tr>
@@ -95,6 +171,7 @@ function Ledger({ customerId, version }) {
                 <td className="inv-num"><strong>{formatAmount(data.totalDebit)}</strong></td>
                 <td className="inv-num"><strong>{formatAmount(data.totalCredit)}</strong></td>
                 <td className="inv-num"><strong>{balance(data.balance)}</strong></td>
+                {editable && <td />}
               </tr>
             </tbody>
           </table>
@@ -208,7 +285,7 @@ export default function CustomerProfileClient({ id }) {
         )}
       </section>
 
-      <Ledger customerId={customer.id} version={version} />
+      <Ledger customerId={customer.id} version={version} editable={can("finance:approve")} onChanged={() => { account.reload(); setVersion((value) => value + 1); }} />
 
       {dialog === "payment" && <CustomerPaymentDialog customer={customer} invoices={invoices} balance={summary.balance} onClose={() => setDialog(null)} onDone={reload} />}
       {dialog === "opening" && <OpeningBalanceDialog customer={customer} onClose={() => setDialog(null)} onDone={reload} />}

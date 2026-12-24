@@ -2442,3 +2442,24 @@ navigation.
   no colour) 0.40; rubber tipping its own rate, 1.23 (TPU stays 1.50). The
   INJ-… costings are recalculated from Moulding costing (its own
   Recalculate, INJ-… only); Costing history's Recalculate leaves them out.
+
+
+## D-108 Customer ledger lines editable; invoices can be taken out (2026-12-24)
+
+- Owner: "customer ledger editable bna do date and invoice delete bhi
+  karny ka option dalo".
+- On the customer page's ledger, with finance:approve, each line of the
+  previous customer ledger (the owner's Excel, D-092 / D-106) has Edit
+  (date, ref. no., particulars, debit, credit) and Delete. The balance
+  follows at once, and so do the books: a change in what the line adds is
+  posted to the customer's old balance entry (Dr Accounts receivable / Cr
+  Owner's equity, or the reverse), one entry per change; a date change
+  alone posts nothing. A corrected line is no longer marked undated.
+  Audited (CUSTOMER_LEDGER_LINE_UPDATED / _DELETED).
+- An ERP invoice in the ledger has Edit (opens the invoice: date and lines
+  are changed there, then Update customer ledger, D-104) and Delete: takes
+  it out of the customer ledger, its posting reversed on its own date. The
+  invoice stays (confirmed), and Update customer ledger puts it back. Not
+  when a payment or credit note is recorded against it (void those first).
+  An invoice is "in the ledger" only while the ledger carries an amount
+  for it. Payments and credit notes keep their own void actions.
