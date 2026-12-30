@@ -2504,3 +2504,9 @@ navigation.
 - Owner then: "is ko customer balance page py add karo customer ledger me
   nai". Both downloads (balances, all ledgers) moved from the Customers
   page to Customer balances (/finance/receivables, finance:view).
+- Owner then: ledger download in the ledger section, balance download on
+  balances, and Download Excel in front of each customer. So: Customer
+  ledgers (the Customers page) has Download all ledgers (Excel) and, on
+  every customer's row, Download Excel (that customer's ledger); Customer
+  balances has Download balances (Excel) and Download Excel on every
+  customer's row; the customer's own page keeps its Download Excel.

@@ -92,6 +92,8 @@ export default function CustomersPage() {
           <p>The people you make zippers for. Open a customer for their orders, invoices, payments and ledger.</p>
         </div>
         <div className="inv-header__actions">
+          {/* D-109: the whole customer ledger, a sheet per customer in the owner's layout. */}
+          {can("finance:view") && <a className="inv-link-button" href="/api/finance/customer-ledgers/excel" download title="Every customer's ledger in one Excel: the summary, then a sheet per customer">Download all ledgers (Excel)</a>}
           {can("customers:create") && <Button variant="primary" onClick={() => setEditing("new")}>New customer</Button>}
         </div>
       </header>
@@ -119,8 +121,11 @@ export default function CustomersPage() {
                     <td data-label="Email">{row.email || "—"}</td>
                     {row.balance !== undefined && <td data-label="Balance due" className="inv-num">{formatAmount(row.balance)}</td>}
                     <td data-label="">
+                      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
                       <Link className="inv-link-button" href={`/sales/customers/${row.id}`}>Account</Link>
+                      {can("finance:view") && <a className="inv-link-button" href={`/api/customers/${row.id}/ledger/excel`} download title={`${row.name}'s ledger as Excel`}>Download Excel</a>}
                       {can("customers:update") && <button type="button" className="inv-link-button" onClick={() => setEditing(row)}>Edit</button>}
+                      </div>
                     </td>
                   </tr>
                 ))}
