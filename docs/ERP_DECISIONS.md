@@ -2510,3 +2510,11 @@ navigation.
   every customer's row, Download Excel (that customer's ledger); Customer
   balances has Download balances (Excel) and Download Excel on every
   customer's row; the customer's own page keeps its Download Excel.
+
+
+## D-110 Dashboard without the login / audit activity (2026-12-30)
+
+- Owner: "recent activity hata do dashboard se" (the login activity). The
+  dashboard's "Recent Activity" (audit trail: logins and other events) is
+  gone; the sales figures and panels stay as they were. The audit log is
+  still kept.

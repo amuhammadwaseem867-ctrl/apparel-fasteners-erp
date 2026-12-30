@@ -150,21 +150,6 @@ function formatDate(value) {
   return String(value).slice(0, 10);
 }
 
-function formatDateTime(value) {
-  if (!value) {
-    return "";
-  }
-
-  const date = new Date(value);
-
-  return Number.isNaN(date.getTime())
-    ? ""
-    : date.toLocaleString("en-US", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
-}
-
 export default function DashboardPage() {
   const [period, setPeriod] = useState(DEFAULT_DASHBOARD_PERIOD);
   const [data, setData] = useState(null);
@@ -470,43 +455,6 @@ export default function DashboardPage() {
               )}
             </section>
           </div>
-
-          <section className="dashboard__panel dash-rise">
-            <div className="dashboard__panel-header">
-              <div>
-                <span className="dashboard__panel-kicker">Audit trail</span>
-
-                <h3>Recent Activity</h3>
-              </div>
-            </div>
-
-            {view.activity.length ? (
-              <div className="dashboard__activity">
-                {view.activity.map((entry) => (
-                  <div className="dashboard__activity-item" key={entry.id}>
-                    <span className="dashboard__activity-dot" />
-
-                    <div className="dashboard__activity-content">
-                      <strong>{entry.action}</strong>
-
-                      <span>
-                        {entry.entityType}
-                        {entry.entityId ? ` · ${entry.entityId}` : ""}
-                      </span>
-                    </div>
-
-                    <time dateTime={entry.createdAt}>
-                      {formatDateTime(entry.createdAt)}
-                    </time>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="dashboard__panel-empty">
-                No audit activity has been recorded yet.
-              </p>
-            )}
-          </section>
 
           {view.inventory && (
             <section className="dashboard__panel dash-rise">
