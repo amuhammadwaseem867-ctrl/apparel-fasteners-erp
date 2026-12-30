@@ -2498,3 +2498,6 @@ navigation.
   13 pt, the owner's accounting number format. Credit Days and Overdue
   Days are left blank: the ERP keeps payment terms per invoice, not per
   customer.
+- Owner then: "also customer balances". Customers page: Download balances
+  (Excel), the Customer Summary alone (each customer's outstanding, total),
+  without the customer sheets (?balances=true).

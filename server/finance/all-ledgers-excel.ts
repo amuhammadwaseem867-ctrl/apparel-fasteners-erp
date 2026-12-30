@@ -27,7 +27,8 @@ function sheetName(name: string, used: Set<string>) {
   return candidate;
 }
 
-export async function allCustomerLedgersWorkbook(query: LedgerQuery) {
+/* balancesOnly (D-109): the Customer Summary alone, each customer's balance without their sheets. */
+export async function allCustomerLedgersWorkbook(query: LedgerQuery, { balancesOnly = false } = {}) {
   const from = query.from || "";
   const to = query.to || "";
   const customers = await db.runtime().query(db.raw.sql`
@@ -76,17 +77,22 @@ export async function allCustomerLedgersWorkbook(query: LedgerQuery) {
     count += 1;
     // The 1900 stand-in date of an undated old balance is shown blank, as on the printed ledger.
     const rows = ledger.rows.map((row) => ({ ...row, date: row.date === "1900-01-01" ? "" : row.date }));
-    const name = sheetName(customer.name, used);
-    const closing = writeLedgerSheet(book.addWorksheet(name), { customer, from, to, rows, balance: ledger.balance });
     outstanding += Number(ledger.balance);
     const row = summary.getRow(at);
     row.getCell(1).value = count;
-    row.getCell(2).value = { text: customer.name, hyperlink: `#'${name}'!A1` };
-    row.getCell(4).value = { formula: `'${name}'!${closing}`, result: Number(ledger.balance) };
+    if (balancesOnly) {
+      row.getCell(2).value = customer.name;
+      row.getCell(4).value = Number(ledger.balance);
+    } else {
+      const name = sheetName(customer.name, used);
+      const closing = writeLedgerSheet(book.addWorksheet(name), { customer, from, to, rows, balance: ledger.balance });
+      row.getCell(2).value = { text: customer.name, hyperlink: `#'${name}'!A1` };
+      row.getCell(4).value = { formula: `'${name}'!${closing}`, result: Number(ledger.balance) };
+    }
     row.getCell(6).value = customer.phone || null;
     for (let index = 1; index <= 6; index += 1) {
       const cell = row.getCell(index);
-      cell.font = { bold: index <= 5, size: 11, ...(index === 2 ? { color: { argb: "FF1F4E9A" }, underline: true } : {}) };
+      cell.font = { bold: index <= 5, size: 11, ...(index === 2 && !balancesOnly ? { color: { argb: "FF1F4E9A" }, underline: true } : {}) };
       cell.border = border;
       if (index === 4) cell.numFmt = ACCOUNTING;
     }
@@ -103,9 +109,9 @@ export async function allCustomerLedgersWorkbook(query: LedgerQuery) {
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF00B0F0" } };
     if (index === 4) cell.numFmt = ACCOUNTING;
   }
-  summary.getCell(`A${at + 2}`).value = "Outstanding: positive is due from the customer, negative is in the customer's favour. Click a name for that customer's sheet.";
+  summary.getCell(`A${at + 2}`).value = `Outstanding: positive is due from the customer, negative is in the customer's favour.${balancesOnly ? "" : " Click a name for that customer's sheet."}`;
   summary.getCell(`A${at + 2}`).font = { italic: true, size: 9 };
 
   const buffer = await book.xlsx.writeBuffer();
-  return { buffer: Buffer.from(buffer), customers: count, fileName: `customer-ledger-all${from || to ? `-${from || "start"}-to-${to || "today"}` : ""}.xlsx` };
+  return { buffer: Buffer.from(buffer), customers: count, fileName: `${balancesOnly ? "customer-balances" : "customer-ledger-all"}${from || to ? `-${from || "start"}-to-${to || "today"}` : ""}.xlsx` };
 }

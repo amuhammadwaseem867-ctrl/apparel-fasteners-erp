@@ -147,6 +147,15 @@ test("D-105 / D-109: a customer's ledger and the whole ledger download as Excel 
   assert.equal(link.result, Number(ledger.balance), "outstanding = the customer's closing balance");
   const [sheetName, cellRef] = link.formula.replace(/'/g, "").split("!");
   assert.equal(all.getWorksheet(sheetName).getCell(cellRef).value.result, Number(ledger.balance), "the formula points at that sheet's closing balance");
+
+  const balances = await allCustomerLedgersWorkbook({}, { balancesOnly: true });
+  assert.match(balances.fileName, /^customer-balances/);
+  const only = new ExcelJS.Workbook();
+  await only.xlsx.load(balances.buffer);
+  assert.deepEqual(only.worksheets.map((ws) => ws.name), ["Customer Summary"], "balances only: no customer sheets");
+  let row = null;
+  only.worksheets[0].eachRow((each) => { if (each.getCell(2).value === ctx.customer.name) row = each; });
+  assert.equal(row.getCell(4).value, Number(ledger.balance));
 });
 
 test("D-108: an old ledger line is corrected or deleted, and the books follow; an invoice is taken out of the ledger and put back", async () => {

@@ -12,7 +12,9 @@ export async function GET(request) {
   const requestId = resolveRequestId(request.headers.get("x-request-id"));
   try {
     await authorizeRequest(request, "finance:view");
-    const { buffer, fileName } = await allCustomerLedgersWorkbook(parseQuery(request, ledgerQuerySchema));
+    // ?balances=true: the Customer Summary alone, each customer's balance (D-109).
+    const balancesOnly = new URL(request.url).searchParams.get("balances") === "true";
+    const { buffer, fileName } = await allCustomerLedgersWorkbook(parseQuery(request, ledgerQuerySchema), { balancesOnly });
     return new NextResponse(buffer, {
       status: 200,
       headers: {
