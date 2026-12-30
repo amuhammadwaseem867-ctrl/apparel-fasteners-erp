@@ -2518,3 +2518,14 @@ navigation.
   dashboard's "Recent Activity" (audit trail: logins and other events) is
   gone; the sales figures and panels stay as they were. The audit log is
   still kept.
+
+
+## D-111 Customer balances Excel with the ageing days (2026-12-30)
+
+- Owner: "customer balances me jis tarha days a rahy excel k andar bhi
+  same show ho". Download balances (Excel) on Customer balances is now the
+  page's own table: S.No, Customer Name, Invoices, Not yet due, 1–30,
+  31–60, 61–90, Over 90 days, Total, Contact No, in the page's order
+  (largest first), the overdue amounts in red, and the Total Outstanding
+  Amount row; headed as the owner's Customer Summary, with the date it is
+  as of. The all-ledgers download (Customer ledgers) is unchanged.

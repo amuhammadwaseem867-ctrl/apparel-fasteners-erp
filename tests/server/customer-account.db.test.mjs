@@ -148,14 +148,23 @@ test("D-105 / D-109: a customer's ledger and the whole ledger download as Excel 
   const [sheetName, cellRef] = link.formula.replace(/'/g, "").split("!");
   assert.equal(all.getWorksheet(sheetName).getCell(cellRef).value.result, Number(ledger.balance), "the formula points at that sheet's closing balance");
 
-  const balances = await allCustomerLedgersWorkbook({}, { balancesOnly: true });
-  assert.match(balances.fileName, /^customer-balances/);
+  // D-111: the balances download is the Customer balances page's table, with its ageing days.
+  const { receivablesWorkbook } = await import("../../server/finance/receivables-excel.ts");
+  const report = await getReceivables();
+  const balances = await receivablesWorkbook();
+  assert.match(balances.fileName, /^customer-balances-/);
   const only = new ExcelJS.Workbook();
   await only.xlsx.load(balances.buffer);
-  assert.deepEqual(only.worksheets.map((ws) => ws.name), ["Customer Summary"], "balances only: no customer sheets");
-  let row = null;
-  only.worksheets[0].eachRow((each) => { if (each.getCell(2).value === ctx.customer.name) row = each; });
-  assert.equal(row.getCell(4).value, Number(ledger.balance));
+  const sheet2 = only.worksheets[0];
+  assert.deepEqual(sheet2.getRow(6).values.slice(1), ["S.No", "Customer Name", "Invoices", "Not yet due", "1–30 days", "31–60 days", "61–90 days", "Over 90 days", "Total", "Contact No"]);
+  report.customers.slice(0, 5).forEach((customer, index) => {
+    const row = sheet2.getRow(7 + index);
+    assert.equal(row.getCell(2).value, customer.customerName, "same order as the page");
+    assert.deepEqual([4, 5, 6, 7, 8].map((column) => row.getCell(column).value), report.buckets.map((bucket) => Number(customer.buckets[bucket])));
+    assert.equal(row.getCell(9).value, Number(customer.total));
+  });
+  const totalRow = sheet2.getRow(7 + report.customers.length);
+  assert.equal(totalRow.getCell(9).value.result, Number(report.totals.total));
 });
 
 test("D-108: an old ledger line is corrected or deleted, and the books follow; an invoice is taken out of the ledger and put back", async () => {
