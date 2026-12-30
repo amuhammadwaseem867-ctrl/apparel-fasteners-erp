@@ -2501,3 +2501,6 @@ navigation.
 - Owner then: "also customer balances". Customers page: Download balances
   (Excel), the Customer Summary alone (each customer's outstanding, total),
   without the customer sheets (?balances=true).
+- Owner then: "is ko customer balance page py add karo customer ledger me
+  nai". Both downloads (balances, all ledgers) moved from the Customers
+  page to Customer balances (/finance/receivables, finance:view).

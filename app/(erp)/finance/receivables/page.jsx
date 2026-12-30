@@ -22,7 +22,12 @@ export default function ReceivablesPage() {
           <h1>Receivables</h1>
           <p>What customers owe on issued invoices (total − credit notes − posted receipts), aged by days past the due date{data ? ` as of ${data.asOf}` : ""}.</p>
         </div>
-        <div className="inv-header__actions"><Link className="inv-link-button" href="/finance/invoices">Invoices</Link></div>
+        <div className="inv-header__actions">
+          {/* D-109: every customer's balance, or their whole ledgers, as Excel in the owner's layout. */}
+          <a className="inv-link-button" href="/api/finance/customer-ledgers/excel?balances=true" download title="Each customer's balance (outstanding) in one Excel sheet">Download balances (Excel)</a>
+          <a className="inv-link-button" href="/api/finance/customer-ledgers/excel" download title="Every customer's ledger in one Excel: the summary, then a sheet per customer">Download all ledgers (Excel)</a>
+          <Link className="inv-link-button" href="/finance/invoices">Invoices</Link>
+        </div>
       </header>
       {report.error ? (
         <p className="inv-dialog__error" role="alert">{report.error}</p>
