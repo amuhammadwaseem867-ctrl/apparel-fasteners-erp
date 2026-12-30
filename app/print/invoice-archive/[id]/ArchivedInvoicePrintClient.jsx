@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 
-import { Af7Fields, Af7Page, Af7Section, Af7Stamp } from "@/components/print/Af7Document";
+import { Af7Fields, Af7Page, Af7Section } from "@/components/print/Af7Document";
 import useApiData from "@/lib/inventory/useApiData";
 import useCompany from "@/lib/useCompany";
 
@@ -85,8 +85,6 @@ export default function ArchivedInvoicePrintClient({ id }) {
           <div className="af7__bank">
             <Af7Fields rows={[["Bank name", company.bankName], ["Account name", company.accountName], ["Account no.", company.accountNumber], ["IBAN", company.iban],
               ...(company.bankCode ? [["Bank code", company.bankCode]] : []), ...(company.branchCode ? [["Branch code", company.branchCode]] : []), ["Branch / address", company.bankBranch]]} />
-            <Af7Stamp />
-            <div className="af7__signature"><strong>CUSTOMER ACKNOWLEDGEMENT</strong><span className="af7__sign-line">Signature</span></div>
           </div>
         </Af7Section>
         {doc.notes && <p className="print-doc__no-print-note" style={{ whiteSpace: "pre-line", fontSize: 11 }}><strong>Notes:</strong> {doc.notes}</p>}

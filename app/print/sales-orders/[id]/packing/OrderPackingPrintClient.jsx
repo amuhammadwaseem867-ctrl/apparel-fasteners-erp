@@ -8,7 +8,7 @@
 
 import Link from "next/link";
 
-import { Af7Page, Af7Section, Af7Signatures } from "@/components/print/Af7Document";
+import { Af7Page, Af7Section } from "@/components/print/Af7Document";
 import useApiData from "@/lib/inventory/useApiData";
 import useCompany from "@/lib/useCompany";
 import { addDecimalStrings } from "@/server/core/utils/decimal";
@@ -81,9 +81,6 @@ export default function OrderPackingPrintClient({ id }) {
         </Af7Section>
 
         <div className="af7__spacer" />
-        <Af7Section number="3" title="Authorization / signature">
-          <Af7Signatures roles={[["PREPARED BY"], ["CHECKED BY"], ["AUTHORIZED BY"]]} stamp={false} />
-        </Af7Section>
       </Af7Page>
     </main>
   );

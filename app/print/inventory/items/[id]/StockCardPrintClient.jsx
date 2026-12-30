@@ -9,7 +9,7 @@
 import Link from "next/link";
 
 import { documentTypeLabel } from "@/components/inventory/DocumentsView";
-import { Af7Fields, Af7Page, Af7Section, Af7Signatures } from "@/components/print/Af7Document";
+import { Af7Fields, Af7Page, Af7Section } from "@/components/print/Af7Document";
 import useApiData, { toQuery } from "@/lib/inventory/useApiData";
 import useCompany from "@/lib/useCompany";
 
@@ -74,7 +74,6 @@ export default function StockCardPrintClient({ id, range }) {
           {data.truncated && <p>Only the first 2000 transactions are printed; choose a shorter period for the rest.</p>}
         </Af7Section>
         <div className="af7__spacer" />
-        <Af7Signatures roles={[["Store keeper"], ["Checked by"]]} stamp={false} />
       </Af7Page>
     </main>
   );

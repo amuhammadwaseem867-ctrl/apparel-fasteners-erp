@@ -1,8 +1,8 @@
 /*
  * The AF7 company document frame (company documents: sales tax invoice,
  * gate pass, packing list, order sheet): logo and address on the left,
- * document title on the right, numbered sections, signature boxes, the
- * company stamp box and the "Quality / Innovation / Sustainability" band.
+ * document title on the right, numbered sections, and at the foot the note
+ * that the document is system-generated and needs no signature (D-112).
  */
 
 import "./Af7Document.css";
@@ -24,6 +24,8 @@ export function Af7Page({ company, title, subtitle, longTitle = false, onePage =
           <span className="af7__city">LAHORE · PAKISTAN</span>
           {company.address && <span>{company.address}</span>}
           {[company.phone, company.email].filter(Boolean).length > 0 && <span>{[company.phone, company.email].filter(Boolean).join(" · ")}</span>}
+          {/* The website stays on every document; it moved here from the footer band (D-112). */}
+          {company.website && <span>{company.website}</span>}
           {showTaxRegistration && company.taxRegistration && <span>NTN / STRN: {company.taxRegistration}</span>}
         </div>
         <div className="af7__title">
@@ -32,13 +34,14 @@ export function Af7Page({ company, title, subtitle, longTitle = false, onePage =
         </div>
       </header>
       {children}
-      <footer className="af7__band">
-        <span>QUALITY / INNOVATION / SUSTAINABILITY</span>
-        <span>{company.website}</span>
-      </footer>
+      {/* D-112: no signatures, stamp or band on any print; the system note instead. */}
+      <footer className="af7__system-note">{SYSTEM_NOTE}</footer>
     </article>
   );
 }
+
+/* Printed at the foot of every document (D-112). */
+export const SYSTEM_NOTE = "This is a system-generated document and does not require a signature.";
 
 export function Af7Section({ number, title, children, className = "" }) {
   return (

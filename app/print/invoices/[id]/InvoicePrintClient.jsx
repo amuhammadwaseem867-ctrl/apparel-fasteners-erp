@@ -12,7 +12,7 @@
 
 import Link from "next/link";
 
-import { Af7Fields, Af7Page, Af7Section, Af7Stamp } from "@/components/print/Af7Document";
+import { Af7Fields, Af7Page, Af7Section } from "@/components/print/Af7Document";
 import useApiData from "@/lib/inventory/useApiData";
 import { formatAmount } from "@/lib/formatters/formatters";
 import { addDecimalStrings, subtractDecimalStrings } from "@/server/core/utils/decimal";
@@ -115,11 +115,6 @@ function NonTaxInvoice({ invoice, company, paymentTerms }) {
       <div className="af7__spacer" />
       <div className="af7__bank">
         <p><strong>THANK YOU FOR YOUR BUSINESS</strong></p>
-        <div className="af7__signature">
-          <strong>AUTHORIZED SIGNATORY</strong>
-          <span className="af7__sign-line">Signature</span>
-        </div>
-        <Af7Stamp />
       </div>
       {invoice.notes && <p><strong>Notes:</strong> {invoice.notes}</p>}
     </Af7Page>
@@ -237,11 +232,6 @@ export default function InvoicePrintClient({ id }) {
           <div className="af7__bank">
             <Af7Fields rows={[["Bank name", bank.bankName], ["Account name", bank.accountName], ["Account no.", bank.accountNumber], ["IBAN", bank.iban],
               ...(bank.bankCode ? [["Bank code", bank.bankCode]] : []), ...(bank.branchCode ? [["Branch code", bank.branchCode]] : []), ["Branch / address", bank.bankBranch]]} />
-            <Af7Stamp />
-            <div className="af7__signature">
-              <strong>CUSTOMER ACKNOWLEDGEMENT</strong>
-              <span className="af7__sign-line">Signature</span>
-            </div>
           </div>
         </Af7Section>
         {invoice.notes && <p><strong>Notes:</strong> {invoice.notes}</p>}

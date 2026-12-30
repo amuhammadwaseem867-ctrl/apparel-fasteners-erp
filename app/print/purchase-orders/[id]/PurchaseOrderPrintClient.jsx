@@ -84,11 +84,7 @@ export default function PurchaseOrderPrintClient({ id }) {
             <div className="print-doc__grand"><dt>Order total</dt><dd>{formatAmount(order.totalAmount)}</dd></div>
           </dl>
         </section>
-        <section className="print-doc__signoff">
-          <div><span>Prepared by</span></div>
-          <div><span>Approved by</span></div>
-          <div><span>Supplier acceptance</span></div>
-        </section>
+        <p className="print-doc__system-note">This is a system-generated document and does not require a signature.</p>
       </article>
     </main>
   );

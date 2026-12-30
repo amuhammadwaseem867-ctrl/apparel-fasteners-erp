@@ -60,10 +60,8 @@ export default function ReceiptPrintClient({ id }) {
             <div className="print-doc__grand"><dt>Amount received</dt><dd>{formatAmount(receipt.amount)}</dd></div>
           </dl>
         </section>
-        <section className="print-doc__signoff">
-          <div><span>Received by{receipt.createdByName ? `: ${receipt.createdByName}` : ""}</span></div>
-          <div><span>Authorised signature</span></div>
-        </section>
+        {receipt.createdByName && <p className="print-doc__system-note" style={{ marginBottom: 0 }}>Received by: {receipt.createdByName}</p>}
+        <p className="print-doc__system-note">This is a system-generated document and does not require a signature.</p>
       </article>
     </main>
   );

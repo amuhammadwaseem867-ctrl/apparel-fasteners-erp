@@ -2529,3 +2529,20 @@ navigation.
   (largest first), the overdue amounts in red, and the Total Outstanding
   Amount row; headed as the owner's Customer Summary, with the date it is
   as of. The all-ledgers download (Customer ledgers) is unchanged.
+
+
+## D-112 Prints: no signatures, the system-generated note instead (2026-12-30)
+
+- Owner: "invoice aur jitny bhi prints hain us k neechy se signature part
+  khatam kardo aur footer line bhi aur us ki jaga this document is system
+  generated and no need of signature aesi aik perfect line likh do".
+- Every print now ends with: "This is a system-generated document and
+  does not require a signature." Gone: the signature boxes (prepared /
+  checked / authorized by, authorized signatory, customer
+  acknowledgement), the company stamp box, the navy "Quality /
+  Innovation / Sustainability" footer band, the payroll register's
+  signature column, and the sign-off lines of receipts, credit notes,
+  payslips, purchase orders, stock slips and job cards. Invoices keep
+  "Thank you for your business" and their bank details.
+- The website (www.afgroup.com.hk/AF7, a standing rule) moved from the
+  footer band to the company block at the top of AF7 documents.

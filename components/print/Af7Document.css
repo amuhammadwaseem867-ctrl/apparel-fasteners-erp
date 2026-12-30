@@ -266,6 +266,18 @@
   letter-spacing: 2px;
 }
 
+/* D-112: the foot of every AF7 print, in place of the signatures and the band. */
+.af7__system-note {
+  flex: none;
+  margin-top: auto;
+  padding: 6px 12px 0;
+  border-top: 1px solid #b8c1d1;
+  color: #333;
+  font-size: 8pt;
+  font-style: italic;
+  text-align: center;
+}
+
 .af7__spacer {
   flex: 1;
   min-height: 10px;

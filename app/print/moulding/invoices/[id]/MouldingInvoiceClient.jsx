@@ -10,7 +10,7 @@
 
 import Link from "next/link";
 
-import { Af7Fields, Af7Page, Af7Section, Af7Stamp } from "@/components/print/Af7Document";
+import { Af7Fields, Af7Page, Af7Section } from "@/components/print/Af7Document";
 import MouldingLines from "@/components/print/MouldingLines";
 import { formatAmount } from "@/lib/formatters/formatters";
 import useApiData from "@/lib/inventory/useApiData";
@@ -101,11 +101,6 @@ export default function MouldingInvoiceClient({ id }) {
           <div className="af7__bank">
             <Af7Fields rows={[["Bank name", bank.bankName], ["Account name", bank.accountName], ["Account no.", bank.accountNumber], ["IBAN", bank.iban],
               ...(bank.bankCode ? [["Bank code", bank.bankCode]] : []), ...(bank.branchCode ? [["Branch code", bank.branchCode]] : []), ["Branch / address", bank.bankBranch]]} />
-            <Af7Stamp />
-            <div className="af7__signature">
-              <strong>CUSTOMER ACKNOWLEDGEMENT</strong>
-              <span className="af7__sign-line">Signature</span>
-            </div>
           </div>
         </Af7Section>
         {order.notes && <p style={{ whiteSpace: "pre-line" }}><strong>Notes:</strong> {order.notes}</p>}

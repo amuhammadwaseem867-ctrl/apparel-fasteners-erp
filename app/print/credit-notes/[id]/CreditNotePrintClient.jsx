@@ -76,11 +76,7 @@ export default function CreditNotePrintClient({ id }) {
             <div className="print-doc__grand"><dt>Credit total</dt><dd>{formatAmount(note.totalAmount)}</dd></div>
           </dl>
         </section>
-        <section className="print-doc__signoff">
-          <div><span>Prepared by</span></div>
-          <div><span>Authorised signature</span></div>
-          <div><span>Customer acknowledgement</span></div>
-        </section>
+        <p className="print-doc__system-note">This is a system-generated document and does not require a signature.</p>
       </article>
     </main>
   );

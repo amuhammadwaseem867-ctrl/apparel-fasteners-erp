@@ -81,10 +81,7 @@ export default function PayrollPrintClient({ id, view, employeeId }) {
                 <div className="print-doc__grand"><dt>Net pay</dt><dd>{formatAmount(line.netPay)}</dd></div>
               </dl>
             </section>
-            <section className="print-doc__signoff">
-              <div><span>Prepared by</span></div>
-              <div><span>Employee signature</span></div>
-            </section>
+            <p className="print-doc__system-note">This is a system-generated document and does not require a signature.</p>
           </article>
         ))}
       </main>
@@ -108,7 +105,7 @@ export default function PayrollPrintClient({ id, view, employeeId }) {
         </header>
         {notice}
         <table className="print-doc__table">
-          <thead><tr><th>Employee</th><th className="print-doc__num">Days</th><th className="print-doc__num">Gross</th><th className="print-doc__num">Deductions</th><th className="print-doc__num">Net</th><th>Signature</th></tr></thead>
+          <thead><tr><th>Employee</th><th className="print-doc__num">Days</th><th className="print-doc__num">Gross</th><th className="print-doc__num">Deductions</th><th className="print-doc__num">Net</th></tr></thead>
           <tbody>
             {run.lines.map((line) => (
               <tr key={line.id}>
@@ -117,7 +114,6 @@ export default function PayrollPrintClient({ id, view, employeeId }) {
                 <td className="print-doc__num">{formatAmount(line.grossPay)}</td>
                 <td className="print-doc__num">{formatAmount(subtractDecimalStrings(line.grossPay, line.netPay))}</td>
                 <td className="print-doc__num">{formatAmount(line.netPay)}</td>
-                <td />
               </tr>
             ))}
           </tbody>
@@ -130,10 +126,7 @@ export default function PayrollPrintClient({ id, view, employeeId }) {
             <div className="print-doc__grand"><dt>Net pay</dt><dd>{formatAmount(run.netTotal)}</dd></div>
           </dl>
         </section>
-        <section className="print-doc__signoff">
-          <div><span>Prepared by</span></div>
-          <div><span>Approved by</span></div>
-        </section>
+        <p className="print-doc__system-note">This is a system-generated document and does not require a signature.</p>
       </article>
     </main>
   );

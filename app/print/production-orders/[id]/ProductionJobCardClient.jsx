@@ -125,11 +125,7 @@ export default function ProductionJobCardClient({ id }) {
           </table>
         )}
 
-        <section className="print-doc__signoff">
-          <div><span>Production supervisor</span></div>
-          <div><span>Quality check</span></div>
-          <div><span>Production manager</span></div>
-        </section>
+        <p className="print-doc__system-note">This is a system-generated document and does not require a signature.</p>
       </article>
     </main>
   );

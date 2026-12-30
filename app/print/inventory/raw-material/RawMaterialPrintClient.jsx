@@ -8,7 +8,7 @@
 
 import Link from "next/link";
 
-import { Af7Fields, Af7Page, Af7Section, Af7Signatures } from "@/components/print/Af7Document";
+import { Af7Fields, Af7Page, Af7Section } from "@/components/print/Af7Document";
 import useApiData, { toQuery } from "@/lib/inventory/useApiData";
 import useCompany from "@/lib/useCompany";
 
@@ -64,7 +64,6 @@ export default function RawMaterialPrintClient({ params }) {
           </table>
         </Af7Section>
         <div className="af7__spacer" />
-        <Af7Signatures roles={[["Store keeper"], ["Checked by"]]} stamp={false} />
       </Af7Page>
     </main>
   );

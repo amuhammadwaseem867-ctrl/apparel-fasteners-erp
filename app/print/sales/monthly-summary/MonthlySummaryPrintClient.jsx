@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 
-import { Af7Fields, Af7Page, Af7Section, Af7Signatures } from "@/components/print/Af7Document";
+import { Af7Fields, Af7Page, Af7Section } from "@/components/print/Af7Document";
 import useApiData from "@/lib/inventory/useApiData";
 import useCompany from "@/lib/useCompany";
 
@@ -74,9 +74,6 @@ export default function MonthlySummaryPrintClient({ year }) {
           <p className="af7__small" style={{ padding: "0 8px" }}>Costing figures come from the Costing history (invoices and saved quick costings); costings without prices are left out.</p>
         </Af7Section>
         <div className="af7__spacer" />
-        <Af7Section number="3" title="Authorization / signature">
-          <Af7Signatures roles={[["PREPARED BY"], ["CHECKED BY"], ["APPROVED BY"]]} />
-        </Af7Section>
       </Af7Page>
     </main>
   );

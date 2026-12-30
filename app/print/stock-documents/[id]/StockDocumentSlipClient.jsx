@@ -119,11 +119,7 @@ export default function StockDocumentSlipClient({ id }) {
           </tbody>
         </table>
 
-        <section className="print-doc__signoff">
-          <div><span>Issued / received by</span></div>
-          <div><span>Checked by</span></div>
-          <div><span>Store in-charge</span></div>
-        </section>
+        <p className="print-doc__system-note">This is a system-generated document and does not require a signature.</p>
       </article>
     </main>
   );

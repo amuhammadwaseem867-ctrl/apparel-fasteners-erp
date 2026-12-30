@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 
-import { Af7Fields, Af7Page, Af7Section, Af7Signatures } from "@/components/print/Af7Document";
+import { Af7Fields, Af7Page, Af7Section } from "@/components/print/Af7Document";
 import MouldingLines from "@/components/print/MouldingLines";
 import useApiData from "@/lib/inventory/useApiData";
 import useCompany from "@/lib/useCompany";
@@ -36,9 +36,6 @@ export default function MouldingOrderSheetClient({ id }) {
           {order.notes && <p style={{ whiteSpace: "pre-line" }}><strong>Remarks:</strong> {order.notes}</p>}
         </Af7Section>
         <div className="af7__spacer" />
-        <Af7Section number="2" title="Authorization / signature">
-          <Af7Signatures roles={[["PREPARED BY"], ["CHECKED BY"], ["AUTHORIZED BY"]]} />
-        </Af7Section>
       </Af7Page>
     </main>
   );

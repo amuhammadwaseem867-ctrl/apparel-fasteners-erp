@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 
-import { Af7Fields, Af7Page, Af7Section, Af7Signatures } from "@/components/print/Af7Document";
+import { Af7Fields, Af7Page, Af7Section } from "@/components/print/Af7Document";
 import { formatAmount } from "@/components/finance/financeUi";
 import useApiData, { toQuery } from "@/lib/inventory/useApiData";
 import useCompany from "@/lib/useCompany";
@@ -80,9 +80,6 @@ export default function CustomerLedgerPrintClient({ id, from, to }) {
         </Af7Section>
 
         <div className="af7__spacer" />
-        <Af7Section number="3" title="Authorization / signature">
-          <Af7Signatures roles={[["PREPARED BY"], ["CHECKED BY"], ["CUSTOMER ACKNOWLEDGEMENT"]]} />
-        </Af7Section>
       </Af7Page>
     </main>
   );

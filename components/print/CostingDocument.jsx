@@ -6,7 +6,7 @@
  * order's costing report and by quick costing (D-059).
  */
 
-import { Af7Fields, Af7Page, Af7Section, Af7Signatures } from "@/components/print/Af7Document";
+import { Af7Fields, Af7Page, Af7Section } from "@/components/print/Af7Document";
 
 const day = (value) => (value ? new Date(`${String(value).slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "");
 const n = (value, digits = 2) => Number(value ?? 0).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -218,9 +218,6 @@ export default function CostingDocument({ data, company }) {
       {issued.length > 0 && <StockOutReceipt items={issued} number={sections.length + 2} />}
 
       <div className="af7__spacer" />
-      <Af7Section number={sections.length + 3} title="Authorization / signature">
-        <Af7Signatures roles={[["PREPARED BY"], ["CHECKED BY"], ["APPROVED BY"]]} />
-      </Af7Section>
     </Af7Page>
   );
 }
