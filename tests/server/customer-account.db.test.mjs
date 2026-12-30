@@ -111,9 +111,9 @@ test("the old khata's lines (D-057) are in the ledger in sheet order, the accoun
   assert.equal(mine.total, "29000.00", "old invoices are dues, old payments settle them");
 });
 
-test("D-105: the customer ledger downloads as Excel with the same rows and balance", async () => {
+test("D-105 / D-109: a customer's ledger and the whole ledger download as Excel in the owner's layout", async () => {
   const { customerLedgerWorkbook } = await import("../../server/finance/customer-ledger-excel.ts");
-  const { getCustomerLedger } = await import("../../server/finance/customer-account.service.ts");
+  const { allCustomerLedgersWorkbook } = await import("../../server/finance/all-ledgers-excel.ts");
   const ExcelJS = (await import("exceljs")).default;
   const ledger = await getCustomerLedger(ctx.customer.id, {});
   const { buffer, fileName } = await customerLedgerWorkbook(ctx.customer.id, {});
@@ -121,12 +121,32 @@ test("D-105: the customer ledger downloads as Excel with the same rows and balan
   const book = new ExcelJS.Workbook();
   await book.xlsx.load(buffer);
   const sheet = book.worksheets[0];
-  const values = sheet.getSheetValues().filter(Boolean).map((row) => row.slice(1));
-  const head = values.findIndex((row) => row[0] === "Date" && row[5] === "Balance");
-  assert.ok(head > 0, "the column headings");
-  const body = values.slice(head + 1, head + 1 + ledger.rows.length);
-  assert.deepEqual(body.map((row) => Number(row[5])), ledger.rows.map((row) => Number(row.balance)), "the running balance, row by row");
-  assert.equal(values[head + 1 + ledger.rows.length][0], "TOTAL");
+  assert.equal(sheet.getCell("A1").value, "APPAREL FASTENER PVT LTD");
+  assert.equal(sheet.getCell("A5").value, `Customer Name:${ctx.customer.name}`);
+  assert.deepEqual(sheet.getRow(7).values.slice(1, 3), ["P/I #", "Date"]);
+  const opening = ledger.rows.filter((row) => row.kind === "OPENING").reduce((sum, row) => sum + Number(row.debit) - Number(row.credit), 0);
+  assert.equal(sheet.getCell("H6").value, opening, "the old balance is the opening balance");
+  const entries = ledger.rows.filter((row) => row.kind !== "OPENING");
+  entries.forEach((row, index) => {
+    const cell = sheet.getCell(`H${8 + index}`).value;
+    assert.equal(cell.formula, `+H${index === 0 ? 6 : 7 + index}+F${8 + index}-G${8 + index}`);
+    assert.equal(cell.result, Number(row.balance), "the running balance, row by row");
+  });
+  assert.equal(sheet.getCell(`A${8 + entries.length}`).value, "Total");
+  assert.equal(sheet.getCell(`A${9 + entries.length}`).value, "Closing Balance");
+  assert.equal(sheet.getCell(`H${9 + entries.length}`).value.result, Number(ledger.balance));
+
+  const all = new ExcelJS.Workbook();
+  await all.xlsx.load((await allCustomerLedgersWorkbook({})).buffer);
+  const summary = all.getWorksheet("Customer Summary");
+  assert.equal(summary.getCell("A5").value, "Customer Outstanding Summary");
+  let mine = null;
+  summary.eachRow((row) => { if (row.getCell(2).value?.text === ctx.customer.name) mine = row; });
+  assert.ok(mine, "the customer is in the summary");
+  const link = mine.getCell(4).value;
+  assert.equal(link.result, Number(ledger.balance), "outstanding = the customer's closing balance");
+  const [sheetName, cellRef] = link.formula.replace(/'/g, "").split("!");
+  assert.equal(all.getWorksheet(sheetName).getCell(cellRef).value.result, Number(ledger.balance), "the formula points at that sheet's closing balance");
 });
 
 test("D-108: an old ledger line is corrected or deleted, and the books follow; an invoice is taken out of the ledger and put back", async () => {

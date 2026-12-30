@@ -2475,3 +2475,26 @@ navigation.
   Moulding costing's Recalculate is pressed.
 - Owner then: Uniworth's price / black tag string (24 cm) costs 0.169 a
   piece. Its own rate now; nothing is "not costed" by default any more.
+
+
+## D-109 Whole customer ledger as Excel, in the owner's layout (2026-12-30)
+
+- Owner: "customer ledger ki whole report excel me download option add
+  karo" and "har customer ka trial balance alahida sheet py aye jese mene
+  tumhen bheja tha vesy" (Customer_Ledger_Local-2026-AF-PAK.xlsx).
+- Customers page: Download all ledgers (Excel), finance:view
+  (GET /api/finance/customer-ledgers/excel, ?from=&to= for a period).
+  First sheet "Customer Summary" as the owner's: company name and address,
+  "Customer Outstanding Summary", S.No, Customer Name (a link to its
+  sheet), Credit Days, Outstanding Amount in PKR (a formula to the sheet's
+  closing balance), Overdue Days, Contact No, Total Outstanding Amount.
+  Then one sheet per customer with an entry, in name order.
+- Each customer's sheet, and the single customer's Download Excel (D-105)
+  too, is in the owner's layout: company name and address, "Customer
+  Name:", Opening Balance (the old balance; for a period, the balance
+  brought forward), P/I #, Date, PO #, DC #, Description, Debit (Invoice
+  Amount), Credit (Received Amount), Balance as the owner's running
+  formula (=+H6+F8-G8 …), Total, Closing Balance and the signature block;
+  13 pt, the owner's accounting number format. Credit Days and Overdue
+  Days are left blank: the ERP keeps payment terms per invoice, not per
+  customer.

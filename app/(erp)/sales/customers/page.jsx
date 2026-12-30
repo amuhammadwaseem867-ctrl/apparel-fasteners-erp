@@ -92,6 +92,7 @@ export default function CustomersPage() {
           <p>The people you make zippers for. Open a customer for their orders, invoices, payments and ledger.</p>
         </div>
         <div className="inv-header__actions">
+          {can("finance:view") && <a className="inv-link-button" href="/api/finance/customer-ledgers/excel" download title="Every customer's ledger in one Excel: a summary, then a sheet per customer">Download all ledgers (Excel)</a>}
           {can("customers:create") && <Button variant="primary" onClick={() => setEditing("new")}>New customer</Button>}
         </div>
       </header>

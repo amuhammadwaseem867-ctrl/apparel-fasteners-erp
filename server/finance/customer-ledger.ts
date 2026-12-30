@@ -14,6 +14,12 @@ export const cash = (value: unknown) => money(String(value ?? "0"));
 
 const METHOD: Record<string, string> = { CASH: "cash", BANK_TRANSFER: "bank transfer", CHEQUE: "cheque", CARD: "card", OTHER: "other" };
 
+/* An old line's PO and DC numbers, for the Excel in the owner's layout (D-109). */
+const oldNumbers = (extra: string | null | undefined) => {
+  const [poNumber, dcNumber] = String(extra ?? "").split("|");
+  return { poNumber: poNumber ?? "", dcNumber: dcNumber ?? "" };
+};
+
 export async function ledgerItems(runner: Runner, customerIds: string[]) {
   const byCustomer = new Map<string, LedgerItem[]>();
   if (!customerIds.length) return byCustomer;
@@ -76,7 +82,7 @@ export async function ledgerItems(runner: Runner, customerIds: string[]) {
       date: row.date!, kind, reference: row.reference ?? "", particulars,
       debit: cash(row.debit), credit: cash(row.credit), at: row.at ?? "", sourceId: row.sourceId,
       ...(documentId ? { documentId } : {}),
-      ...(kind === "OLD" ? { description: row.particulars ?? "" } : {}),
+      ...(kind === "OLD" ? { description: row.particulars ?? "", ...oldNumbers(row.extra) } : {}),
     };
     const list = byCustomer.get(row.customerId!) ?? [];
     list.push(item);

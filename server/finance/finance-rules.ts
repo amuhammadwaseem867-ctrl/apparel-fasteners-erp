@@ -156,6 +156,9 @@ export interface LedgerItem {
   documentId?: string | null;
   /* An old ledger line's own particulars, for correcting it (D-108). */
   description?: string;
+  /* An old ledger line's PO and DC numbers (D-109). */
+  poNumber?: string;
+  dcNumber?: string;
 }
 
 const KIND_ORDER: Record<LedgerKind, number> = { OPENING: 0, OLD: 1, INVOICE: 2, CREDIT_NOTE: 3, RECEIPT: 4 };
