@@ -1,0 +1,83 @@
+[
+  {
+    "id": "column.public.erp_customer_receipts.ledgerReference",
+    "label": "Add column \"ledgerReference\" to \"erp_customer_receipts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "ledgerReference",
+        "table": "erp_customer_receipts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"ledgerReference\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "erp_customer_receipts",
+          "ledgerReference"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"ledgerReference\"",
+        "sql": "ALTER TABLE \"public\".\"erp_customer_receipts\" ADD COLUMN \"ledgerReference\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"ledgerReference\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "erp_customer_receipts",
+          "ledgerReference"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.erp_customer_receipts.erp_customer_receipts_customerId_ledgerReference_idx_35e2a8bd",
+    "label": "Create index \"erp_customer_receipts_customerId_ledgerReference_idx_35e2a8bd\" on \"erp_customer_receipts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "erp_customer_receipts_customerId_ledgerReference_idx_35e2a8bd",
+        "table": "erp_customer_receipts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"erp_customer_receipts_customerId_ledgerReference_idx_35e2a8bd\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_customer_receipts_customerId_ledgerReference_idx_35e2a8bd\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"erp_customer_receipts_customerId_ledgerReference_idx_35e2a8bd\"",
+        "sql": "CREATE INDEX \"erp_customer_receipts_customerId_ledgerReference_idx_35e2a8bd\" ON \"public\".\"erp_customer_receipts\" (\"customerId\", \"ledgerReference\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"erp_customer_receipts_customerId_ledgerReference_idx_35e2a8bd\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"erp_customer_receipts_customerId_ledgerReference_idx_35e2a8bd\""
+        ]
+      }
+    ]
+  }
+]
