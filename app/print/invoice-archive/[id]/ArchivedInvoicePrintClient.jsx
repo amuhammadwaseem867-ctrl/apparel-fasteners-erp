@@ -31,6 +31,7 @@ export default function ArchivedInvoicePrintClient({ id }) {
         {/^INJ-/i.test(doc.number) ? <Link href="/moulding/invoices">Back to moulding invoices</Link> : <Link href="/finance/invoices">Back to invoices</Link>}
         <button type="button" onClick={() => window.print()}>Print</button>
         <a href={`/api/finance/invoice-archive/${id}/excel`} download>Download Excel</a>
+        <Link href={`/print/invoice-archive/${id}/order-sheet`}>Order sheet</Link>
       </nav>
       {/* Like the ERP invoices (D-085, D-086): one page; the header shows the number, the date is in the details. */}
       <Af7Page company={company} title={TITLES[doc.kind] ?? "INVOICE"} longTitle={doc.kind === "NON_TAX"} onePage subtitle={<Af7Fields rows={[["Invoice no.", doc.number]]} />}>

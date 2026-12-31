@@ -2636,3 +2636,24 @@ navigation.
 - A moulding order (and so its invoice) can now be edited after it is
   confirmed too ("Edit order / invoice"); only a cancelled one cannot. It
   stays confirmed with its stage.
+
+
+## D-118 Chain and tape roll consumption on the order sheet; order sheets for old invoices (2026-12-31)
+
+- Owner: "is me chain roll and tape roll ki consumption bhi add karo aur
+  purani jitni bhi invoices hain un me bhi yeh add kardo har aik me"
+  ("order sheet me chahiye").
+- The order sheet's stock-out receipt (D-082) now opens each zipper section
+  with its Chain roll (rolls, with the meters and the roll length) and
+  Tape roll (rolls, one tape roll per chain roll, with the tape kg), cut
+  wastage included, then tape, brass, stops, pin boxes, sliders as before.
+  Only for chain made here from tape and brass (not ready-made aluminium
+  chain, the customer's chain or a plating job). The costing document's
+  stock-out receipt shows the same rows.
+- Every invoice from before the ERP (Invoices list, the archive) has an
+  Order sheet: invoice no., PO no., date, its lines without prices and the
+  same stock-out receipt with tick boxes, worked out from its lines at its
+  month's costing rates (GET /api/finance/invoice-archive/[id]/costing,
+  calculates only); lines with no costing rates are named under it (not
+  printed). "Order sheet" on each archive row of the Invoices list and on
+  the archived invoice's print page.

@@ -153,3 +153,19 @@ test("D-117: a moulding invoice is edited; its total and costing follow", async 
   assert.equal(after[0].recordNumber, before.recordNumber);
   assert.deepEqual([after[0].documentDate, Number(after[0].revenue), Number(after[0].materialCost)], ["2026-09-08", 5900, 2000 * 2.5 + 1000 * 0.3]);
 });
+
+test("D-118: an archived invoice's order sheet material, chain and tape rolls included", async () => {
+  const { archivedInvoiceCosting } = await import("../../server/costing/costing.service.ts");
+  const { getArchivedInvoice } = await import("../../server/finance/invoice-archive.service.ts");
+  const [admin] = await db.runtime().query(db.raw.sql`select id::text as id from erp_users order by "createdAt" limit 1`.returnsRow({ id: "pg/text@1" }).build());
+  const number = `AF-T${Date.now().toString(36).toUpperCase()}`;
+  await importArchivedInvoices({ invoices: [{ number, kind: "SALES_TAX", date: "2026-10-01", customerName: "Sheet test", subtotal: 50000, taxTotal: 9000, totalAmount: 59000,
+    lines: [{ description: "#5 Metal Zipper Close End", size: "20 CM", unit: "PCS", quantity: 1000, rate: 50, amount: 50000 }, { description: "Courier charges", unit: "Lot", quantity: 1, rate: 500, amount: 500 }] }] }, admin.id);
+  const [row] = await db.runtime().query(db.raw.sql`select id::text as id from erp_invoice_archive where number = ${number}`.returnsRow({ id: "pg/text@1" }).build());
+  const result = await archivedInvoiceCosting(await getArchivedInvoice(row.id));
+  const [section] = result.sections;
+  assert.equal(section.gauge, "5");
+  assert.ok(section.meters > 0 && section.rolls > 0, "the chain the order takes, in meters and rolls");
+  assert.ok(section.items.some((item) => item.key === "tape") && section.items.some((item) => item.key === "brass"));
+  assert.deepEqual(result.skipped.map((line) => line.productName), ["Courier charges"], "a line with no rates is listed apart");
+});

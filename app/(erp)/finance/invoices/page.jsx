@@ -87,7 +87,12 @@ export default function InvoicesPage() {
                     <td data-label="Total" className="inv-num">{formatAmount(row.totalAmount)}</td>
                     <td data-label="Outstanding" className="inv-num">—<small>{row.customerId ? <Link href={`/sales/customers/${row.customerId}`}>See customer ledger</Link> : "See customer ledger"}</small></td>
                     <td data-label="Status"><span className="inv-badge">{row.status === "ISSUED" ? "Issued" : TYPE_LABELS[row.invoiceType] ?? row.status}</span></td>
-                    <td data-label="Download"><Link className="inv-link-button" href={`/print/invoice-archive/${row.id}`}>Print</Link></td>
+                    <td data-label="Download">
+                      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                        <Link className="inv-link-button" href={`/print/invoice-archive/${row.id}`}>Print</Link>
+                        <Link className="inv-link-button" href={`/print/invoice-archive/${row.id}/order-sheet`} title="Order sheet with the stock-out receipt">Order sheet</Link>
+                      </div>
+                    </td>
                   </tr>
                 ) : (
                   <tr key={row.id}>

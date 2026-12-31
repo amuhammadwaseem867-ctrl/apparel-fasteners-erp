@@ -754,3 +754,21 @@ export async function refreshInvoiceCosting(input: InvoiceInput, actorId: string
   });
   return { saved: [{ recordNumber: record.recordNumber, reference: invoice.number }] };
 }
+
+/*
+ * An archived invoice's material (D-118): its lines costed as an invoice
+ * costing (its month's rates, dozens and grosses in pieces) for the order
+ * sheet's stock-out receipt. Calculates only; nothing is saved.
+ */
+export async function archivedInvoiceCosting(invoice: { number: string; documentDate: string; customerName: string; lines: Array<Record<string, unknown>> }) {
+  const input = invoiceCostingSchema.parse({ invoices: [{
+    number: invoice.number, date: String(invoice.documentDate).slice(0, 10), customerName: invoice.customerName ?? "",
+    lines: invoice.lines.map((line) => ({
+      productName: String(line.description ?? "").slice(0, 200) || "(no item name)", size: String(line.size ?? "").slice(0, 40), finish: String(line.finish ?? "").slice(0, 80),
+      tapeColor: String(line.tapeColor ?? "").slice(0, 60), unit: String(line.unit ?? "Pcs").slice(0, 20) || "Pcs", quantity: Number(line.quantity) || 0.001,
+      amount: line.amount === "" || line.amount === null || line.amount === undefined ? null : Math.max(0, Number(line.amount) || 0),
+    })),
+  }] }).invoices[0];
+  const costing = invoiceCosting(input, await costingRatesFor(monthOf(input.date)));
+  return { sections: costing.data.sections, skipped: costing.data.skipped };
+}

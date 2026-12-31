@@ -18,11 +18,33 @@ export const sectionLabel = (section) => section.end === "Moulding" ? `Injection
 
 const ISSUED_KEYS = ["tape", "brass", "aluminium-chain", "aluminium-teeth", "aluminium-teeth-plain", "bottom-stop", "pin-box", "two-way-pin-box", "puller", "top-stop"];
 
-/* The items the store hands out for the costed sections (the master sheet's stock-out receipt). */
+/*
+ * The chain made for a section (D-118): chain rolls and the tape rolls they
+ * are set on (one tape roll per chain roll), with the cut wastage, for
+ * zippers and chain rolls made here from tape and brass. Not for
+ * ready-made aluminium chain, the customer's chain or a plating job.
+ */
+function rollItems(section) {
+  const made = section.end !== "Moulding" && section.material !== "Aluminium" && (section.chainSource ?? "full") === "full" && Number(section.meters) > 0;
+  if (!made) return [];
+  const meters = Number(section.meters) + Number(section.wastage?.meters ?? 0);
+  const rolls = Number(section.rolls) + Number(section.wastage?.rolls ?? 0);
+  const perRoll = rolls > 0 ? Math.round(meters / rolls) : 0;
+  const label = sectionLabel(section);
+  return [
+    { key: "chain-roll", name: "Chain roll", unit: "Roll", total: rolls, label: `${label} · Chain roll (${n(meters, 2)} m${perRoll ? `, ${perRoll} m a roll` : ""})` },
+    { key: "tape-roll", name: "Tape roll", unit: "Roll", total: rolls, label: `${label} · Tape roll (${n(Number(section.tapeKg) + Number(section.wastage?.tapeKg ?? 0), 3)} kg)` },
+  ];
+}
+
+/* The items the store hands out for the costed sections (the master sheet's stock-out receipt), chain and tape rolls first. */
 export function issuedItems(sections) {
-  return (sections ?? []).flatMap((section) => section.items
-    .filter((item) => ISSUED_KEYS.includes(item.key))
-    .map((item) => ({ ...item, label: `${sectionLabel(section)} · ${item.name}` })));
+  return (sections ?? []).flatMap((section) => [
+    ...rollItems(section),
+    ...section.items
+      .filter((item) => ISSUED_KEYS.includes(item.key))
+      .map((item) => ({ ...item, label: `${sectionLabel(section)} · ${item.name}` })),
+  ]);
 }
 
 /*
