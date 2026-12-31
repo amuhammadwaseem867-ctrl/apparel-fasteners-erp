@@ -1,6 +1,6 @@
 "use client";
 
-/* Injection moulding ORDER SHEET (D-079): no customer prices; Sr#, Product, Image, Color, Size, Unit, Quantity. */
+/* Injection moulding ORDER SHEET (D-079): no customer prices; Sr#, Product, Image, Color, Size, Unit, Quantity. Customer PO # on top (D-114). */
 
 import Link from "next/link";
 
@@ -26,7 +26,7 @@ export default function MouldingOrderSheetClient({ id }) {
       <Af7Page
         company={company}
         title="ORDER SHEET"
-        subtitle={<Af7Fields rows={[["Order no.", order.orderNumber], ["Dated", day(order.orderDate)], ["Delivery date", day(order.deliveryDate)]]} />}
+        subtitle={<Af7Fields rows={[["Order no.", order.orderNumber], ["Customer PO #", order.customerPo], ["Dated", day(order.orderDate)], ["Delivery date", day(order.deliveryDate)]]} />}
       >
         <p style={{ margin: "0 0 10px", padding: "6px 10px", border: "1px solid #1f2a44", color: "#1f2a44", fontWeight: 700, letterSpacing: "0.08em", fontSize: 12 }}>INJECTION MOULDING</p>
         {order.status === "DRAFT" && <p className="af7__notice">NOT CONFIRMED: this order is still a draft.</p>}

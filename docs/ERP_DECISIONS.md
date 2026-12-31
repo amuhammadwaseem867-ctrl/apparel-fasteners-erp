@@ -2576,3 +2576,11 @@ navigation.
   list and the customer's ledger ("for AF-26-1189") all follow the same
   rule (openDues). The receipt prints and lists show that invoice number.
   The old balance itself (no number) is paid on account.
+
+
+## D-114 Customer PO on the injection moulding order sheet (2026-12-31)
+
+- Owner: "add po number in injection moulding order sheet me add kardo".
+  The moulding ORDER SHEET print shows "Customer PO #" under the order
+  no. (as the moulding invoice already did). The order form, the order
+  page and the orders list already had it.
