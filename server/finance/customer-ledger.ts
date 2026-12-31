@@ -55,7 +55,7 @@ export async function ledgerItems(runner: Runner, customerIds: string[]) {
     from erp_credit_notes n join ids on ids.id = n."customerId" left join erp_invoices i on i.id = n."invoiceId"
     union all
     select r."customerId"::text, 'RECEIPT', r."receiptDate", r."receiptNumber", 'Payment received', '0', r.amount::text,
-      r."createdAt"::text, r.id::text, r.method, coalesce(i."invoiceNumber", '') || '|' || coalesce(r.reference, '')
+      r."createdAt"::text, r.id::text, r.method, coalesce(i."invoiceNumber", r."ledgerReference", '') || '|' || coalesce(r.reference, '')
     from erp_customer_receipts r join ids on ids.id = r."customerId" left join erp_invoices i on i.id = r."invoiceId"
     where r.status = 'POSTED'
   `.returnsRow({

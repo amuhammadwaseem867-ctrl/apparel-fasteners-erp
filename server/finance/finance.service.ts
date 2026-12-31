@@ -615,10 +615,22 @@ async function insertReceipt(tx: Tx, input: Omit<ReceiptInput, "amount" | "idemp
       } else if (!(await tx.orm.public.Customer.where({ id: customerId }).first())) {
         throw new AppError("Customer not found.", { code: "CUSTOMER_NOT_FOUND", status: 400 });
       }
+      const ledgerReference = !invoice && input.ledgerReference ? input.ledgerReference.trim() : "";
+      if (ledgerReference) {
+        // D-113: against an invoice of the previous customer ledger: not above what it still owes.
+        await rows(tx, db.raw.sql`select id::text as id from erp_customers where id = ${customerId}::uuid for update`.returnsRow({ id: "pg/text@1" }).build());
+        const owed = (await openDues(customerId)).filter((due) => due.kind === "OLD" && due.reference === ledgerReference)
+          .reduce((sum, due) => addMoney(sum, cash(due.outstanding)), "0.00");
+        if (compareMoney(owed, "0") <= 0) throw new AppError(`Nothing is outstanding on ${ledgerReference} in the customer ledger.`, { code: "RECEIPT_NOTHING_OUTSTANDING", status: 409 });
+        if (compareMoney(amount, owed) > 0) {
+          throw new AppError(`Only ${owed} is outstanding on ${ledgerReference}.`, { code: "RECEIPT_EXCEEDS_OUTSTANDING", status: 409, details: { outstanding: owed } });
+        }
+      }
       const receiptNumber = await allocateDocumentNumber(tx, "RCT");
       const receipt = await tx.orm.public.CustomerReceipt.create({
         receiptNumber,
         invoiceId: invoice?.id ?? null,
+        ledgerReference: ledgerReference || null,
         customerId,
         receiptDate: input.receiptDate,
         method: input.method,
@@ -651,7 +663,7 @@ export async function recordReceiptBatch(input: ReceiptBatchInput, actorId: stri
   if (replay) return { receipts: await batchReceipts(input.idempotencyKey) };
   const total = money(toPlainDecimalString(input.amount));
   const lines = input.allocations.filter((line) => line.amount > 0);
-  const ids = new Set(lines.map((line) => line.invoiceId));
+  const ids = new Set(lines.map((line) => line.invoiceId || `old:${line.ledgerReference}`));
   if (ids.size !== lines.length) throw new AppError("Each invoice only once.", { code: "VALIDATION_FAILED", status: 400 });
   let allocated = "0.00";
   for (const line of lines) allocated = addMoney(allocated, money(toPlainDecimalString(line.amount)));
@@ -664,7 +676,7 @@ export async function recordReceiptBatch(input: ReceiptBatchInput, actorId: stri
     await db.transaction(async (tx) => {
       let index = 0;
       for (const line of lines) {
-        await insertReceipt(tx, { ...common, invoiceId: line.invoiceId }, money(toPlainDecimalString(line.amount)), `${input.idempotencyKey}:${index}`, actorId);
+        await insertReceipt(tx, { ...common, invoiceId: line.invoiceId || "", ledgerReference: line.invoiceId ? "" : line.ledgerReference }, money(toPlainDecimalString(line.amount)), `${input.idempotencyKey}:${index}`, actorId);
         index += 1;
       }
       if (compareMoney(left, "0") > 0) await insertReceipt(tx, { ...common, invoiceId: "" }, left, `${input.idempotencyKey}:${index}`, actorId);
@@ -717,7 +729,8 @@ export async function getReceipt(id: string) {
   return {
     ...receipt,
     amount: cash(receipt.amount),
-    invoiceNumber: invoice?.invoiceNumber ?? null,
+    // D-113: a payment against an old ledger invoice shows that invoice's number.
+    invoiceNumber: invoice?.invoiceNumber ?? receipt.ledgerReference ?? null,
     customerName: customer?.name ?? null,
     createdByName: users.find((user) => user.id === receipt.createdBy)?.name ?? null,
     voidedByName: users.find((user) => user.id === receipt.voidedBy)?.name ?? null,
@@ -728,7 +741,7 @@ export async function listReceipts(filters: ReceiptQuery) {
   const pattern = `%${filters.search}%`;
   const result = await rows<Record<string, string>>(db.runtime(), db.raw.sql`
     select r.id::text as id, r."receiptNumber", r."receiptDate", r.method, coalesce(r.reference, '') as reference,
-      r.amount::text as amount, r.status, coalesce(i.id::text, '') as "invoiceId", coalesce(i."invoiceNumber", 'On account') as "invoiceNumber", c.name as "customerName"
+      r.amount::text as amount, r.status, coalesce(i.id::text, '') as "invoiceId", coalesce(i."invoiceNumber", r."ledgerReference", 'On account') as "invoiceNumber", c.name as "customerName"
     from erp_customer_receipts r
     left join erp_invoices i on i.id = r."invoiceId"
     join erp_customers c on c.id = r."customerId"
@@ -907,9 +920,21 @@ export async function listInvoices(filters: InvoiceQuery, today = new Date().toI
 
 /* Receivables                                                         */
 
-export async function getReceivables(today = new Date().toISOString().slice(0, 10)) {
-  const dues = await rows<{ customerId: string; customerName: string; dueDate: string; outstanding: string }>(db.runtime(), db.raw.sql`
-    select i."customerId"::text as "customerId", c.name as "customerName", i."dueDate",
+/*
+ * What each customer still owes, due by due (D-052, D-113): confirmed
+ * invoices in the customer ledger (less their credit notes and payments),
+ * the old balance and the previous ledger's invoice lines. A payment made
+ * against an old ledger invoice (its number) settles that invoice first;
+ * payments on account, the previous ledger's own credits and anything a
+ * payment against an old invoice has over settle the oldest dues first.
+ * customerId limits it to one customer.
+ */
+export type OpenDue = { customerId: string; customerName: string; kind: "INVOICE" | "OPENING" | "OLD"; invoiceId: string; reference: string; date: string; dueDate: string; outstanding: string };
+
+export async function openDues(customerId = ""): Promise<OpenDue[]> {
+  const dues = await rows<OpenDue>(db.runtime(), db.raw.sql`
+    select i."customerId"::text as "customerId", c.name as "customerName", 'INVOICE' as kind, i.id::text as "invoiceId", i."invoiceNumber" as reference,
+      i."invoiceDate" as date, i."dueDate",
       (p.amount - coalesce(cn.total, 0) - coalesce(r.total, 0))::text as outstanding
     from erp_invoices i
     join erp_customers c on c.id = i."customerId"
@@ -918,25 +943,48 @@ export async function getReceivables(today = new Date().toISOString().slice(0, 1
     left join (select "invoiceId", sum("totalAmount") as total from erp_credit_notes group by "invoiceId") cn on cn."invoiceId" = i.id
     left join (select "invoiceId", sum(amount) as total from erp_customer_receipts where status = 'POSTED' group by "invoiceId") r on r."invoiceId" = i.id
     where i.status = 'ISSUED' and p.amount - coalesce(cn.total, 0) - coalesce(r.total, 0) > 0
+      and (${customerId} = '' or i."customerId"::text = ${customerId})
     union all
-    select c.id::text, c.name, coalesce(c."openingBalanceDate", '1900-01-01'), c."openingBalance"::text
-    from erp_customers c where c."openingBalance" > 0
+    select c.id::text, c.name, 'OPENING', '', '', coalesce(c."openingBalanceDate", '1900-01-01'), coalesce(c."openingBalanceDate", '1900-01-01'), c."openingBalance"::text
+    from erp_customers c where c."openingBalance" > 0 and (${customerId} = '' or c.id::text = ${customerId})
     union all
-    select c.id::text, c.name, e."entryDate", e.debit::text
-    from erp_customer_ledger_entries e join erp_customers c on c.id = e."customerId" where e.debit > 0
-  `.returnsRow({ customerId: "pg/text@1", customerName: "pg/text@1", dueDate: "pg/text@1", outstanding: "pg/text@1" }).build());
-  // Payments on account, and the old khata's credits (D-057), settle the oldest dues first (D-052).
-  const onAccount = await rows<{ customerId: string; amount: string }>(db.runtime(), db.raw.sql`
-    select "customerId", sum(amount)::text as amount from (
-      select "customerId"::text as "customerId", amount from erp_customer_receipts where status = 'POSTED' and "invoiceId" is null
+    select c.id::text, c.name, 'OLD', '', coalesce(e.reference, ''), e."entryDate", e."entryDate", e.debit::text
+    from erp_customer_ledger_entries e join erp_customers c on c.id = e."customerId"
+    where e.debit > 0 and (${customerId} = '' or e."customerId"::text = ${customerId})
+  `.returnsRow({ customerId: "pg/text@1", customerName: "pg/text@1", kind: "pg/text@1", invoiceId: "pg/text@1", reference: "pg/text@1", date: "pg/text@1", dueDate: "pg/text@1", outstanding: "pg/text@1" }).build());
+  // Payments on account, the old ledger's credits (D-057), and payments against an old ledger invoice (D-113).
+  const paid = await rows<{ customerId: string; reference: string; amount: string }>(db.runtime(), db.raw.sql`
+    select "customerId", reference, sum(amount)::text as amount from (
+      select "customerId"::text as "customerId", coalesce("ledgerReference", '') as reference, amount from erp_customer_receipts
+      where status = 'POSTED' and "invoiceId" is null and (${customerId} = '' or "customerId"::text = ${customerId})
       union all
-      select "customerId"::text, credit from erp_customer_ledger_entries where credit > 0
-    ) paid group by "customerId"
-  `.returnsRow({ customerId: "pg/text@1", amount: "pg/text@1" }).build());
-  const open = [...new Set(dues.map((row) => row.customerId))].flatMap((customerId) => settleOldestFirst(
-    dues.filter((row) => row.customerId === customerId),
-    onAccount.find((row) => row.customerId === customerId)?.amount ?? "0",
-  ));
+      select "customerId"::text, '', credit from erp_customer_ledger_entries where credit > 0 and (${customerId} = '' or "customerId"::text = ${customerId})
+    ) paid group by "customerId", reference
+  `.returnsRow({ customerId: "pg/text@1", reference: "pg/text@1", amount: "pg/text@1" }).build());
+  const result: OpenDue[] = [];
+  for (const id of new Set(dues.map((row) => row.customerId))) {
+    const mine = dues.filter((row) => row.customerId === id).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    let pool = "0.00";
+    for (const payment of paid.filter((row) => row.customerId === id)) {
+      let left = cash(payment.amount);
+      if (payment.reference) {
+        // Against an old ledger invoice: that invoice's lines first, oldest first.
+        for (const due of mine.filter((row) => row.kind === "OLD" && row.reference === payment.reference)) {
+          const take = compareMoney(left, due.outstanding) < 0 ? left : cash(due.outstanding);
+          due.outstanding = subtractMoney(cash(due.outstanding), take);
+          left = subtractMoney(left, take);
+          if (compareMoney(left, "0") <= 0) break;
+        }
+      }
+      pool = addMoney(pool, left);
+    }
+    result.push(...settleOldestFirst(mine.filter((row) => compareMoney(cash(row.outstanding), "0") > 0), pool));
+  }
+  return result;
+}
+
+export async function getReceivables(today = new Date().toISOString().slice(0, 10)) {
+  const open = await openDues();
 
   const empty = () => Object.fromEntries(AGING_BUCKETS.map((bucket) => [bucket, "0.00"])) as Record<(typeof AGING_BUCKETS)[number], string>;
   const add = addMoney;

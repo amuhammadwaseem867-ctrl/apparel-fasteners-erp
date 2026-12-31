@@ -257,3 +257,33 @@ test("D-113: one payment spread over the customer's invoices, the rest on accoun
   assert.equal(again.receipts.length, 3, "the same request again records nothing new");
   assert.equal((await getCustomerAccount(who.id)).summary.balance, "6000.00");
 });
+
+test("D-113: payments against the previous ledger's invoices settle those invoices first", async () => {
+  const { recordReceiptBatch, openDues } = await import("../../server/finance/finance.service.ts");
+  const { receiptBatchSchema } = await import("../../server/finance/finance.validation.ts");
+  const { openOldInvoices } = await import("../../server/finance/customer-account.service.ts");
+  const who = await createCustomer({ code: `CQ-${run}`, name: `Old pay ${run}` }, actor);
+  await db.runtime().query(db.raw.sql`
+    insert into erp_customer_ledger_entries (id, "customerId", "lineNo", "entryDate", "dateMissing", reference, description, debit, credit) values
+      (gen_random_uuid(), ${who.id}::uuid, 1, '2025-01-10', false, 'AF-25-1', 'Zipper', 10000, 0),
+      (gen_random_uuid(), ${who.id}::uuid, 2, '2025-02-10', false, 'AF-25-2', 'Zipper', 8000, 0),
+      (gen_random_uuid(), ${who.id}::uuid, 3, '2025-03-01', false, null, 'Payment Received', 0, 3000)
+    returning id
+  `.returnsRow({ id: "pg/uuid@1" }).build());
+  // The old ledger's own payment settles the oldest first.
+  assert.deepEqual((await openOldInvoices(who.id)).map((row) => [row.reference, row.outstanding]), [["AF-25-1", "7000.00"], ["AF-25-2", "8000.00"]]);
+  const pay = (amount, allocations) => recordReceiptBatch(receiptBatchSchema.parse({
+    customerId: who.id, receiptDate: "2026-10-01", method: "CASH", amount, idempotencyKey: randomUUID(), allocations,
+  }), actor);
+  await assert.rejects(() => pay(9000, [{ ledgerReference: "AF-25-2", amount: 9000 }]), (error) => error.code === "RECEIPT_EXCEEDS_OUTSTANDING");
+  await assert.rejects(() => pay(100, [{ ledgerReference: "AF-99", amount: 100 }]), (error) => error.code === "RECEIPT_NOTHING_OUTSTANDING");
+  const result = await pay(8500, [{ ledgerReference: "AF-25-2", amount: 8000 }]);
+  assert.deepEqual(result.receipts.map((receipt) => [receipt.invoiceNumber, receipt.ledgerReference ?? null, receipt.amount]),
+    [["AF-25-2", "AF-25-2", "8000.00"], [null, null, "500.00"]], "against the old invoice, the rest on account");
+  assert.deepEqual((await openOldInvoices(who.id)).map((row) => [row.reference, row.outstanding]), [["AF-25-1", "6500.00"]], "AF-25-2 paid, the 500 on account takes the oldest");
+  const dues = await openDues(who.id);
+  assert.deepEqual(dues.map((row) => [row.reference, row.outstanding]), [["AF-25-1", "6500.00"]]);
+  assert.equal((await getCustomerAccount(who.id)).summary.balance, "6500.00", "the balance is the same either way");
+  const ledger = await getCustomerLedger(who.id);
+  assert.ok(ledger.rows.some((row) => row.kind === "RECEIPT" && row.particulars.includes("for AF-25-2")), "the ledger says which old invoice was paid");
+});

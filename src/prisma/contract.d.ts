@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'2d8161700a3fae7c13e31c9bbc7e6871c714f7c75c3e510eff4a4ffc5f99f39e'>;
+  StorageHashBase<'2d13067c883ba556f9c5ab90990ed4930d1f85618c2feaa9cda62336ab0866e1'>;
 export type ExecutionHash =
   ExecutionHashBase<'2738950b9f09e65d8be2ee4dc7db99c5d3e8812a02768f8af3520aa01aab1282'>;
 export type ProfileHash =
@@ -463,6 +463,7 @@ export type FieldOutputTypes = {
       readonly id: CodecTypes['pg/uuid@1']['output'];
       readonly idempotencyKey: CodecTypes['pg/text@1']['output'];
       readonly invoiceId: CodecTypes['pg/uuid@1']['output'] | null;
+      readonly ledgerReference: CodecTypes['pg/text@1']['output'] | null;
       readonly method: CodecTypes['pg/text@1']['output'];
       readonly notes: CodecTypes['pg/text@1']['output'] | null;
       readonly receiptDate: CodecTypes['pg/text@1']['output'];
@@ -1753,6 +1754,7 @@ export type FieldInputTypes = {
       readonly id: CodecTypes['pg/uuid@1']['input'];
       readonly idempotencyKey: CodecTypes['pg/text@1']['input'];
       readonly invoiceId: CodecTypes['pg/uuid@1']['input'] | null;
+      readonly ledgerReference: CodecTypes['pg/text@1']['input'] | null;
       readonly method: CodecTypes['pg/text@1']['input'];
       readonly notes: CodecTypes['pg/text@1']['input'] | null;
       readonly receiptDate: CodecTypes['pg/text@1']['input'];
@@ -2990,6 +2992,7 @@ export type StorageColumnTypes = {
       readonly id: CodecTypes['pg/uuid@1']['output'];
       readonly idempotencyKey: CodecTypes['pg/text@1']['output'];
       readonly invoiceId: CodecTypes['pg/uuid@1']['output'] | null;
+      readonly ledgerReference: CodecTypes['pg/text@1']['output'] | null;
       readonly method: CodecTypes['pg/text@1']['output'];
       readonly notes: CodecTypes['pg/text@1']['output'] | null;
       readonly receiptDate: CodecTypes['pg/text@1']['output'];
@@ -4280,6 +4283,7 @@ export type StorageColumnInputTypes = {
       readonly id: CodecTypes['pg/uuid@1']['input'];
       readonly idempotencyKey: CodecTypes['pg/text@1']['input'];
       readonly invoiceId: CodecTypes['pg/uuid@1']['input'] | null;
+      readonly ledgerReference: CodecTypes['pg/text@1']['input'] | null;
       readonly method: CodecTypes['pg/text@1']['input'];
       readonly notes: CodecTypes['pg/text@1']['input'] | null;
       readonly receiptDate: CodecTypes['pg/text@1']['input'];
@@ -5659,6 +5663,7 @@ export namespace Models {
     id: CodecTypes['pg/uuid@1']['output'];
     idempotencyKey: CodecTypes['pg/text@1']['output'];
     invoiceId: CodecTypes['pg/uuid@1']['output'] | null;
+    ledgerReference: CodecTypes['pg/text@1']['output'] | null;
     method: CodecTypes['pg/text@1']['output'];
     notes: CodecTypes['pg/text@1']['output'] | null;
     receiptDate: CodecTypes['pg/text@1']['output'];
@@ -8410,6 +8415,12 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly ledgerReference: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly method: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -8479,6 +8490,12 @@ type ContractBase = Omit<
                   readonly name: 'erp_customer_receipts_customerId_idx_b2a8a46c';
                   readonly prefix: 'erp_customer_receipts_customerId_idx';
                   readonly columns: readonly ['customerId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'erp_customer_receipts_customerId_ledgerReference_idx_35e2a8bd';
+                  readonly prefix: 'erp_customer_receipts_customerId_ledgerReference_idx';
+                  readonly columns: readonly ['customerId', 'ledgerReference'];
                   readonly unique: false;
                 },
                 {
@@ -18979,6 +18996,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly ledgerReference: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly method: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -19044,6 +19065,7 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly idempotencyKey: { readonly column: 'idempotencyKey' };
                 readonly invoiceId: { readonly column: 'invoiceId' };
+                readonly ledgerReference: { readonly column: 'ledgerReference' };
                 readonly method: { readonly column: 'method' };
                 readonly notes: { readonly column: 'notes' };
                 readonly receiptDate: { readonly column: 'receiptDate' };

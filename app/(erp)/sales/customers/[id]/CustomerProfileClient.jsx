@@ -287,7 +287,7 @@ export default function CustomerProfileClient({ id }) {
 
       <Ledger customerId={customer.id} version={version} editable={can("finance:approve")} onChanged={() => { account.reload(); setVersion((value) => value + 1); }} />
 
-      {dialog === "payment" && <CustomerPaymentDialog customer={customer} invoices={invoices} balance={summary.balance} onClose={() => setDialog(null)} onDone={reload} />}
+      {dialog === "payment" && <CustomerPaymentDialog customer={customer} invoices={invoices} oldInvoices={account.data.oldInvoices ?? []} balance={summary.balance} onClose={() => setDialog(null)} onDone={reload} />}
       {dialog === "opening" && <OpeningBalanceDialog customer={customer} onClose={() => setDialog(null)} onDone={reload} />}
     </main>
   );

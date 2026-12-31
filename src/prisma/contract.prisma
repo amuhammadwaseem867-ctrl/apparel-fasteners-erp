@@ -1076,6 +1076,9 @@ model CustomerReceipt {
   // old balance or account as a whole, not one invoice (D-052).
   invoiceId      Uuid?
   customerId     Uuid
+  // D-113: a payment against an invoice of the previous customer ledger (its
+  // number, e.g. AF-26-1189), which has no invoice record; empty otherwise.
+  ledgerReference String?
   receiptDate    String
   method         String
   reference      String?
@@ -1093,6 +1096,7 @@ model CustomerReceipt {
 
   @@index([invoiceId, status])
   @@index([customerId])
+  @@index([customerId, ledgerReference])
   @@index([receiptDate])
   @@check(expression: "\"amount\" > 0", name: "erp_customer_receipts_amount_positive")
   @@check(expression: "\"status\" IN ('POSTED', 'VOIDED')", name: "erp_customer_receipts_status")

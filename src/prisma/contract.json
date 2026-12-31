@@ -2824,6 +2824,13 @@
                   "kind": "scalar"
                 }
               },
+              "ledgerReference": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "method": {
                 "nullable": false,
                 "type": {
@@ -2928,6 +2935,9 @@
                 },
                 "invoiceId": {
                   "column": "invoiceId"
+                },
+                "ledgerReference": {
+                  "column": "ledgerReference"
                 },
                 "method": {
                   "column": "method"
@@ -16565,6 +16575,11 @@
                   "dataType": "pg/uuid",
                   "nullable": true
                 },
+                "ledgerReference": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "method": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -16641,6 +16656,15 @@
                   ],
                   "name": "erp_customer_receipts_customerId_idx_b2a8a46c",
                   "prefix": "erp_customer_receipts_customerId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "customerId",
+                    "ledgerReference"
+                  ],
+                  "name": "erp_customer_receipts_customerId_ledgerReference_idx_35e2a8bd",
+                  "prefix": "erp_customer_receipts_customerId_ledgerReference_idx",
                   "unique": false
                 },
                 {
@@ -26858,7 +26882,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "2d8161700a3fae7c13e31c9bbc7e6871c714f7c75c3e510eff4a4ffc5f99f39e"
+    "storageHash": "2d13067c883ba556f9c5ab90990ed4930d1f85618c2feaa9cda62336ab0866e1"
   },
   "execution": {
     "executionHash": "2738950b9f09e65d8be2ee4dc7db99c5d3e8812a02768f8af3520aa01aab1282",

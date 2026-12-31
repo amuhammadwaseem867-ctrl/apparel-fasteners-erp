@@ -12,6 +12,7 @@ import { AppError } from "../core/errors/app-error";
 import type { Tx } from "../inventory/inventory.service";
 import { postEntry } from "../ledger/ledger.service";
 import { listSalesOrders } from "../sales/sales.service";
+import { openDues } from "./finance.service";
 import { cash, runningLedgerFor } from "./customer-ledger";
 import { addMoney, compareMoney, money, subtractMoney, outstandingAmount, paymentStatus } from "./finance-rules";
 import type { LedgerQuery, OpeningBalanceInput } from "./finance.validation";
@@ -114,8 +115,23 @@ export async function getCustomerAccount(customerId: string) {
       };
     }),
     receipts: receipts.map((row) => ({ ...row, amount: cash(row.amount) })),
+    // D-113: the previous ledger's invoices still owing, by number, for Receive payment.
+    oldInvoices: await openOldInvoices(customerId),
     ledger,
   };
+}
+
+/* The previous ledger's invoice lines still owing (after payments, oldest first), one row per invoice number. */
+export async function openOldInvoices(customerId: string) {
+  const byReference = new Map<string, { reference: string; date: string; outstanding: string }>();
+  for (const due of await openDues(customerId)) {
+    if (due.kind !== "OLD" || !due.reference) continue;
+    const entry = byReference.get(due.reference) ?? { reference: due.reference, date: due.date, outstanding: "0.00" };
+    entry.outstanding = addMoney(entry.outstanding, cash(due.outstanding));
+    if (due.date < entry.date) entry.date = due.date;
+    byReference.set(due.reference, entry);
+  }
+  return [...byReference.values()].sort((a, b) => a.date.localeCompare(b.date) || a.reference.localeCompare(b.reference));
 }
 
 /*

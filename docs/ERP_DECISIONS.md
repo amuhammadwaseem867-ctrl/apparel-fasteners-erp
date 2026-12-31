@@ -2563,5 +2563,16 @@ navigation.
   One transaction, the same date, method and reference on each receipt;
   the same request twice records nothing new
   (POST /api/finance/receipts/batch, finance:create).
-- Only invoices in the customer ledger (D-104) are listed; the previous
-  ledger's lines are settled by payments on account.
+- Owner then: "haan purani ledger ki invoices bhi list mein lao". The
+  list also has the previous ledger's invoices (by number, marked
+  "previous ledger") with what each still owes. A payment against one is
+  a receipt carrying that number (new column
+  erp_customer_receipts."ledgerReference", migration
+  20261231T0610_receipt_ledger_reference, additive; applied on live with
+  the one-time route of D-091 / D-098, then removed and the token
+  disabled). It settles that invoice first, never above what it owes;
+  payments on account, the old ledger's own credits and any excess settle
+  the oldest dues first. Customer balances (ageing), the Receive payment
+  list and the customer's ledger ("for AF-26-1189") all follow the same
+  rule (openDues). The receipt prints and lists show that invoice number.
+  The old balance itself (no number) is paid on account.

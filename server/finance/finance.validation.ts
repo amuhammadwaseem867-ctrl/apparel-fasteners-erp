@@ -80,6 +80,8 @@ export const creditNoteInputSchema = z.object({
  */
 export const receiptInputSchema = z.object({
   invoiceId: uuid.optional().or(z.literal("")),
+  /* D-113: an invoice number of the previous customer ledger (no invoice record). */
+  ledgerReference: z.string().trim().max(80).optional().or(z.literal("")),
   customerId: uuid.optional().or(z.literal("")),
   receiptDate: date,
   method: z.enum(RECEIPT_METHODS),
@@ -98,7 +100,11 @@ export const receiptBatchSchema = z.object({
   amount: money,
   notes: optionalTextSchema(1000),
   idempotencyKey: idempotencyKeySchema,
-  allocations: z.array(z.object({ invoiceId: uuid, amount: z.number().finite().min(0).refine((value) => toScaledDecimal(value).scale <= 2, "Use at most 2 decimal places.") })).max(200),
+  allocations: z.array(z.object({
+    invoiceId: uuid.optional().or(z.literal("")),
+    ledgerReference: z.string().trim().max(80).optional().or(z.literal("")),
+    amount: z.number().finite().min(0).refine((value) => toScaledDecimal(value).scale <= 2, "Use at most 2 decimal places."),
+  }).refine((line) => Boolean(line.invoiceId) !== Boolean(line.ledgerReference), "Each line is an invoice or an old ledger invoice.")).max(300),
 });
 export type ReceiptBatchInput = z.infer<typeof receiptBatchSchema>;
 
