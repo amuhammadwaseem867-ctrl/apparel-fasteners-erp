@@ -125,3 +125,31 @@ test("D-116: moulding invoices download as Excel, one by one and all together", 
   assert.deepEqual([line[4], line[6], line[10], line[12], line[13], line[14]], ["Excel moulding", "Wax Tag String", 1000, 2700, 486, 3186]);
   assert.equal(rows.at(-1)[1], "TOTAL");
 });
+
+test("D-117: a moulding invoice is edited; its total and costing follow", async () => {
+  const { updateArchivedInvoice, getArchivedInvoice } = await import("../../server/finance/invoice-archive.service.ts");
+  const { refreshInvoiceCosting, importInvoiceCostings, listCostingRecords } = await import("../../server/costing/costing.service.ts");
+  const [admin] = await db.runtime().query(db.raw.sql`select id::text as id from erp_users order by "createdAt" limit 1`.returnsRow({ id: "pg/text@1" }).build());
+  const run = Date.now().toString(36).toUpperCase();
+  const number = `INJ-E${run}`;
+  await importArchivedInvoices({ invoices: [{ number, kind: "PROFORMA", date: "2026-09-07", customerName: "Edit moulding", subtotal: 2500, taxTotal: 0, totalAmount: 2500,
+    lines: [{ description: "Wax Tag String", unit: "Pcs", quantity: 1000, rate: 2.5, amount: 2500 }] }] }, admin.id);
+  await importInvoiceCostings({ invoices: [{ number, date: "2026-09-07", customerName: "Edit moulding", lines: [{ productName: "Wax Tag String", quantity: 1000, unit: "Pcs", amount: 2500 }] }] }, admin.id);
+  const [archived] = await db.runtime().query(db.raw.sql`select id::text as id from erp_invoice_archive where number = ${number}`.returnsRow({ id: "pg/text@1" }).build());
+  const before = (await listCostingRecords({ search: number, business: "MOULDING" })).records[0];
+
+  await assert.rejects(() => updateArchivedInvoice(archived.id, { kind: "SALES_TAX", date: "2026-09-08", lines: [] }, admin.id));
+  const { invoice, costing } = await updateArchivedInvoice(archived.id, {
+    kind: "SALES_TAX", date: "2026-09-08", customerName: "Edit moulding", customerPo: "PO-55",
+    lines: [{ description: "Wax Tag String", size: "24 CM", unit: "Pcs", quantity: 2000, rate: 2.7 }, { description: "Tag String", unit: "Pcs", quantity: 1000, rate: 0.5 }],
+  }, admin.id);
+  assert.deepEqual([invoice.number, invoice.kind, invoice.documentDate, invoice.customerPo, Number(invoice.subtotal), Number(invoice.taxTotal), Number(invoice.totalAmount)],
+    [number, "SALES_TAX", "2026-09-08", "PO-55", 5900, 1062, 6962], "the number stays; 18% on a sales tax invoice");
+  assert.deepEqual((await getArchivedInvoice(archived.id)).lines.map((line) => [line.description, Number(line.amount)]), [["Wax Tag String", 5400], ["Tag String", 500]]);
+
+  await refreshInvoiceCosting(costing, admin.id);
+  const after = (await listCostingRecords({ search: number, business: "MOULDING" })).records;
+  assert.equal(after.length, 1, "the same costing, not a second one");
+  assert.equal(after[0].recordNumber, before.recordNumber);
+  assert.deepEqual([after[0].documentDate, Number(after[0].revenue), Number(after[0].materialCost)], ["2026-09-08", 5900, 2000 * 2.5 + 1000 * 0.3]);
+});

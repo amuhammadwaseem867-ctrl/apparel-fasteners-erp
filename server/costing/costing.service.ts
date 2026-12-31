@@ -726,3 +726,31 @@ export async function recalculateInvoiceCostings(input: unknown, actorId: string
   const next = offset + batch.length;
   return { recalculated: updates.length, failed, next, total: Number(total), done: next >= Number(total) || batch.length === 0 };
 }
+
+/*
+ * An edited invoice's costing (D-117): the costing saved for its number is
+ * worked out again from the invoice's new lines (its own month's rates),
+ * keeping its costing no.; an invoice with none gets one.
+ */
+export async function refreshInvoiceCosting(input: InvoiceInput, actorId: string) {
+  const invoice = invoiceCostingSchema.parse({ invoices: [input] }).invoices[0];
+  const costing = invoiceCosting(invoice, await costingRatesFor(monthOf(invoice.date)));
+  const [record] = await rows<{ id: string; recordNumber: string; data: string }>(db.runtime(), db.raw.sql`
+    select id::text as id, "recordNumber", data::text as data from erp_costing_records where source = 'INVOICE' and reference = ${invoice.number}
+    order by "createdAt" limit 1
+  `.returnsRow({ id: "pg/text@1", recordNumber: "pg/text@1", data: "pg/text@1" }).build());
+  if (!record) return importInvoiceCostings({ invoices: [invoice] }, actorId);
+  let saved: Record<string, unknown> = {};
+  try { saved = JSON.parse(record.data); } catch { saved = {}; }
+  await db.transaction(async (tx) => {
+    await rows(tx, db.raw.sql`
+      update erp_costing_records set "documentDate" = ${invoice.date}, "customerName" = nullif(${invoice.customerName}, ''),
+        pieces = ${String(costing.totals.pieces)}::numeric, revenue = ${money(costing.totals.revenue)}::numeric, "materialCost" = ${money(costing.totals.materialCost)}::numeric,
+        profit = ${money(costing.totals.profit)}::numeric, "notCostedRevenue" = ${money(costing.notCostedRevenue)}::numeric,
+        data = ${JSON.stringify({ ...saved, ...costing.data, recordNumber: record.recordNumber })}
+      where id = ${record.id}::uuid returning id::text as id
+    `.returnsRow({ id: "pg/text@1" }).build());
+    await recordAuditEvent({ actorId, action: "COSTING_UPDATED", entityType: "CostingRecord", entityId: record.id, metadata: { recordNumber: record.recordNumber, reference: invoice.number, invoiceEdited: true } }, tx);
+  });
+  return { saved: [{ recordNumber: record.recordNumber, reference: invoice.number }] };
+}

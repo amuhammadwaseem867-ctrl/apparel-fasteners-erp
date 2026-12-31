@@ -2621,3 +2621,18 @@ navigation.
 - A moulding order: Invoice Excel on the order page and Download Excel on
   its invoice print. Routes: /api/moulding/invoices/excel,
   /api/finance/invoice-archive/[id]/excel, /api/moulding/orders/[id]/invoice-excel.
+
+
+## D-117 Moulding invoices editable (2026-12-31)
+
+- Owner: "aur invoice edit option bhi add karo".
+- Moulding invoices (INJ-… documents): Edit on each row opens a form: type
+  (sales tax / non sales tax / proforma), date, customer and their
+  details, PO, notes and the lines (description, colour, size, unit,
+  quantity, rate; add or remove lines). Each amount is quantity x rate and
+  a sales tax invoice adds 18%. The invoice number stays. Saving
+  (PUT /api/finance/invoice-archive/[id], finance:create) also works its
+  costing out again at the moulding cost rates, keeping its costing no.
+- A moulding order (and so its invoice) can now be edited after it is
+  confirmed too ("Edit order / invoice"); only a cancelled one cannot. It
+  stays confirmed with its stage.

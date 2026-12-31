@@ -266,7 +266,8 @@ export async function createMouldingOrder(input: unknown, actorId: string) {
 
 export async function updateMouldingOrder(id: string, input: unknown, actorId: string) {
   const current = await getMouldingOrder(id);
-  if (current.status !== "DRAFT") throw new AppError("Only a draft order can be edited.", { code: "MOULDING_ORDER_NOT_EDITABLE", status: 409 });
+  // D-117: a confirmed order (and so its invoice) can be edited too; a cancelled one cannot.
+  if (current.status === "CANCELLED") throw new AppError("A cancelled order cannot be edited.", { code: "MOULDING_ORDER_NOT_EDITABLE", status: 409 });
   const data = mouldingOrderSchema.parse(input);
   const sum = totals(data.lines, data.invoiceType);
   await db.transaction(async (tx) => {
@@ -275,7 +276,7 @@ export async function updateMouldingOrder(id: string, input: unknown, actorId: s
       update erp_moulding_orders set "customerId" = ${data.customerId}::uuid, "customerPo" = nullif(${data.customerPo ?? ""}, ''), "orderDate" = ${data.orderDate},
         "deliveryDate" = nullif(${data.deliveryDate ?? ""}, ''), "invoiceType" = ${data.invoiceType}, "paymentTermsDays" = ${data.paymentTermsDays}::int, notes = nullif(${data.notes ?? ""}, ''),
         subtotal = ${money(sum.subtotal)}::numeric, "taxTotal" = ${money(sum.tax)}::numeric, "totalAmount" = ${money(sum.total)}::numeric, "updatedAt" = now()
-      where id = ${id}::uuid and status = 'DRAFT' returning id::text as id
+      where id = ${id}::uuid and status <> 'CANCELLED' returning id::text as id
     `.returnsRow({ id: T }).build());
     await writeLines(tx, id, sum.lines);
     await recordAuditEvent({ actorId, action: "MOULDING_ORDER_UPDATED", entityType: "MouldingOrder", entityId: id, metadata: { orderNumber: current.orderNumber, total: money(sum.total) } }, tx as never);

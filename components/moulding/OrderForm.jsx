@@ -185,6 +185,6 @@ export default function MouldingOrderForm({ orderId }) {
   if (!orderId) return <Editor />;
   if (order.error) return <main className="inv-page"><p className="inv-dialog__error" role="alert">{order.error}</p></main>;
   if (!order.data) return <main className="inv-page"><p className="inv-state" role="status">Loading…</p></main>;
-  if (order.data.status !== "DRAFT") return <main className="inv-page"><p className="inv-dialog__error" role="alert">Only a draft order can be edited. <Link href={`/moulding/orders/${orderId}`}>Back to the order</Link></p></main>;
+  if (order.data.status === "CANCELLED") return <main className="inv-page"><p className="inv-dialog__error" role="alert">A cancelled order cannot be edited. <Link href={`/moulding/orders/${orderId}`}>Back to the order</Link></p></main>;
   return <Editor order={order.data} />;
 }

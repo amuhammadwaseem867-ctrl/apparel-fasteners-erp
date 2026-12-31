@@ -77,12 +77,15 @@ test("moulding orders: INJ numbers, totals with GST, draft-only edits, confirm, 
   await expectCode(changeMouldingOrder(order.id, { action: "stage", stage: "production" }, actor), "MOULDING_ORDER_NOT_CONFIRMED");
   const confirmed = await changeMouldingOrder(order.id, { action: "confirm" }, actor);
   assert.deepEqual([confirmed.status, confirmed.stage], ["CONFIRMED", "order-received"]);
-  await expectCode(updateMouldingOrder(order.id, sheet([{ productName: "X", unit: "Pcs", quantity: 1 }]), actor), "MOULDING_ORDER_NOT_EDITABLE");
+  // D-117: a confirmed order (its invoice) can still be edited, and stays confirmed.
+  const reEdited = await updateMouldingOrder(order.id, sheet([{ itemId: item.id, productName: "Wax tagstring", unit: "Pcs", quantity: 15000, unitPrice: 2 }]), actor);
+  assert.deepEqual([reEdited.status, reEdited.lines[0].quantity, reEdited.subtotal], ["CONFIRMED", "15000", "30000.00"]);
   assert.equal((await changeMouldingOrder(order.id, { action: "stage", stage: "production" }, actor)).stage, "production");
   await expectCode(changeMouldingOrder(order.id, { action: "stage", stage: "plating" }, actor), "VALIDATION_FAILED");
   const cancelled = await changeMouldingOrder(next.id, { action: "cancel", reason: "Customer changed the order" }, actor);
   assert.equal(cancelled.status, "CANCELLED");
   assert.match(cancelled.notes, /Cancelled: Customer changed the order/);
+  await expectCode(updateMouldingOrder(next.id, sheet([{ productName: "X", unit: "Pcs", quantity: 1 }]), actor), "MOULDING_ORDER_NOT_EDITABLE");
 
   const listed = await listMouldingOrders({ search: run });
   assert.deepEqual(listed.orders.map((row) => row.orderNumber).sort(), [order.orderNumber, next.orderNumber].sort());

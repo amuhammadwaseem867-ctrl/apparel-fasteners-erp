@@ -44,7 +44,7 @@ export default function MouldingInvoicesPage() {
             : rows.length === 0 ? <p className="inv-state">No moulding invoices.</p> : (
               <div className="inv-table-wrap">
                 <table className="inv-table">
-                  <thead><tr><th>Invoice</th><th>Customer</th><th>PO</th><th className="inv-num">Total</th><th>Type</th><th>Download</th></tr></thead>
+                  <thead><tr><th>Invoice</th><th>Customer</th><th>PO</th><th className="inv-num">Total</th><th>Type</th><th /></tr></thead>
                   <tbody>
                     {rows.map((row) => (
                       <tr key={row.id}>
@@ -57,6 +57,7 @@ export default function MouldingInvoicesPage() {
                           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
                             <Link className="inv-link-button" href={`/print/invoice-archive/${row.id}`}>Print</Link>
                             <a className="inv-link-button" href={`/api/finance/invoice-archive/${row.id}/excel`} download title={`${row.invoiceNumber} as Excel`}>Excel</a>
+                            <Link className="inv-link-button" href={`/moulding/invoices/${row.id}/edit`}>Edit</Link>
                           </div>
                         </td>
                       </tr>

@@ -154,6 +154,54 @@ export async function getArchivedInvoice(id: string) {
   return { ...(invoice as Record<string, string>), number: invoice.number, customerName: invoice.customerName, lines: lines.map((line) => ({ ...line, lineNo: Number(line.lineNo) })) };
 }
 
+/*
+ * Edits an archived document (D-117), e.g. an INJ-… moulding invoice: type,
+ * date, customer and their details, PO, notes and the lines (description,
+ * colour, size, unit, quantity, rate); each line's amount is quantity x
+ * rate, sales tax 18% on a sales tax invoice. The number stays. Its costing
+ * (Costing history / Moulding costing) is worked out again.
+ */
+export const archiveEditSchema = z.object({
+  kind: z.enum(ARCHIVE_KINDS),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Give the date."),
+  customerName: str(160), customerAddress: str(300), customerPhone: str(80), customerContact: str(120),
+  customerNtn: str(60), customerStrn: str(60), customerPo: str(80), notes: str(1000),
+  lines: z.array(z.object({
+    description: z.string().trim().min(1, "Each line needs a description.").max(300),
+    tapeColor: str(120), finish: str(120), size: str(60), unit: z.string().trim().min(1).max(20).default("Pcs"),
+    quantity: z.number().finite().gt(0, "Each line needs a quantity."), rate: z.number().finite().min(0).nullable().default(null),
+  })).min(1, "Give at least one line.").max(300),
+});
+
+export async function updateArchivedInvoice(id: string, input: unknown, actorId: string) {
+  const current = await getArchivedInvoice(id);
+  const data = archiveEditSchema.parse(input);
+  const cents = (value: number) => Math.round(value * 100);
+  const lines = data.lines.map((line) => ({ ...line, amount: line.rate === null ? null : cents(line.quantity * line.rate) / 100 }));
+  const subtotal = lines.reduce((sum, line) => sum + cents(line.amount ?? 0), 0) / 100;
+  const taxTotal = data.kind === "SALES_TAX" ? cents(subtotal * 0.18) / 100 : 0;
+  const totalAmount = (cents(subtotal) + cents(taxTotal)) / 100;
+  const previous = await rows<{ notes: string; file: string; currency: string }>(db.runtime(), db.raw.sql`
+    select coalesce(notes, '') as notes, coalesce("sourceFile", '') as file, currency from erp_invoice_archive where id = ${id}::uuid
+  `.returnsRow({ notes: T, file: T, currency: T }).build());
+  await importArchivedInvoices({ invoices: [{
+    number: current.number, kind: data.kind, date: data.date, currency: previous[0]?.currency ?? "PKR",
+    customerName: data.customerName, customerAddress: data.customerAddress, customerPhone: data.customerPhone, customerContact: data.customerContact,
+    customerNtn: data.customerNtn, customerStrn: data.customerStrn, customerPo: data.customerPo,
+    subtotal, taxTotal, totalAmount, notes: data.notes ? data.notes.split("\n").slice(0, 20) : [], file: previous[0]?.file ?? "",
+    lines: lines.map((line) => ({ description: line.description, tapeColor: line.tapeColor, finish: line.finish, size: line.size, unit: line.unit, quantity: line.quantity, rate: line.rate, amount: line.amount, po: "" })),
+  }] }, actorId);
+  // The customer's name as typed wins over an earlier link (import keeps an old link when the name matches none).
+  await rows(db.runtime(), db.raw.sql`
+    update erp_invoice_archive set "customerName" = nullif(${data.customerName}, ''),
+      "customerId" = (select id from erp_customers where lower(trim(name)) = lower(trim(${data.customerName})) and ${data.customerName} <> '' order by "createdAt" limit 1)
+    where id = ${id}::uuid returning id::text as id
+  `.returnsRow({ id: T }).build());
+  await recordAuditEvent({ actorId, action: "INVOICE_ARCHIVE_EDITED", entityType: "ArchivedInvoice", entityId: id, metadata: { number: current.number, total: totalAmount } });
+  return { invoice: await getArchivedInvoice(id), costing: { number: current.number, date: data.date, customerName: data.customerName, kind: data.kind,
+    lines: lines.map((line) => ({ productName: line.description, size: line.size, finish: line.finish, tapeColor: line.tapeColor, unit: line.unit, quantity: line.quantity, amount: line.amount })) } };
+}
+
 export const archiveCustomerSchema = z.object({ customerName: z.string().trim().max(160) });
 
 /* Sets the customer name (e.g. on an order sheet that had none); links the customer when the name matches. */
