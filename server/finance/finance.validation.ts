@@ -89,6 +89,19 @@ export const receiptInputSchema = z.object({
   idempotencyKey: idempotencyKeySchema,
 }).refine((input) => Boolean(input.invoiceId || input.customerId), { path: ["invoiceId"], message: "Choose the invoice or the customer the payment is from." });
 
+/* One payment spread over the customer's invoices (D-113); what is left goes on account. */
+export const receiptBatchSchema = z.object({
+  customerId: uuid,
+  receiptDate: date,
+  method: z.enum(RECEIPT_METHODS),
+  reference: optionalTextSchema(120),
+  amount: money,
+  notes: optionalTextSchema(1000),
+  idempotencyKey: idempotencyKeySchema,
+  allocations: z.array(z.object({ invoiceId: uuid, amount: z.number().finite().min(0).refine((value) => toScaledDecimal(value).scale <= 2, "Use at most 2 decimal places.") })).max(200),
+});
+export type ReceiptBatchInput = z.infer<typeof receiptBatchSchema>;
+
 /* The customer's balance from before the ERP (D-052). Zero clears it. */
 export const openingBalanceSchema = z.object({
   amount: z.number().finite().min(0).max(10000000000).refine((value) => toScaledDecimal(value).scale <= 2, "Use at most 2 decimal places."),

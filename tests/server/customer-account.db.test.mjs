@@ -223,3 +223,37 @@ test("D-108: an old ledger line is corrected or deleted, and the books follow; a
   await assert.rejects(() => removeInvoiceFromLedger(created.id, actor), (error) => error.code === "INVOICE_HAS_PAYMENTS");
   assert.equal((await getInvoice(created.id)).inLedger, true);
 });
+
+test("D-113: one payment spread over the customer's invoices, the rest on account", async () => {
+  const { recordReceiptBatch, getInvoice } = await import("../../server/finance/finance.service.ts");
+  const { receiptBatchSchema } = await import("../../server/finance/finance.validation.ts");
+  const who = await createCustomer({ code: `CP-${run}`, name: `Pay ${run}` }, actor);
+  const make = async (date, quantity) => {
+    const created = await createManualInvoice(manualInvoiceSchema.parse({
+      idempotencyKey: randomUUID(), paymentTermsDays: 30, invoiceType: "NON_TAX",
+      sheet: { customerId: who.id, orderDate: date, lines: [{ product: "#5 Metal Zipper", size: "20 Inch", unit: "Pcs", quantity, unitPrice: 10 }] },
+    }), actor);
+    await changeInvoice(created.id, "issue", "", actor);
+    return updateInvoiceLedger(created.id, actor);
+  };
+  const first = await make("2026-08-01", 1000); // 10,000
+  const second = await make("2026-09-01", 500); // 5,000
+  const batch = (amount, allocations, key = randomUUID()) => recordReceiptBatch(receiptBatchSchema.parse({
+    customerId: who.id, receiptDate: "2026-10-01", method: "BANK_TRANSFER", reference: "CHQ-77", amount, idempotencyKey: key, allocations,
+  }), actor);
+
+  await assert.rejects(() => batch(1000, [{ invoiceId: first.id, amount: 600 }, { invoiceId: second.id, amount: 600 }]), (error) => error.code === "RECEIPT_ALLOCATION_EXCEEDS");
+  await assert.rejects(() => batch(20000, [{ invoiceId: second.id, amount: 6000 }]), (error) => error.code === "RECEIPT_EXCEEDS_OUTSTANDING");
+  assert.equal((await getCustomerAccount(who.id)).summary.balance, "15000.00", "a refused payment records nothing");
+
+  const key = randomUUID();
+  const result = await batch(9000, [{ invoiceId: second.id, amount: 5000 }, { invoiceId: first.id, amount: 3000 }], key);
+  assert.deepEqual(result.receipts.map((receipt) => [receipt.invoiceNumber ?? null, receipt.amount, receipt.reference]),
+    [[second.invoiceNumber, "5000.00", "CHQ-77"], [first.invoiceNumber, "3000.00", "CHQ-77"], [null, "1000.00", "CHQ-77"]], "one receipt per invoice, the rest on account");
+  assert.equal((await getInvoice(second.id)).outstanding, "0.00");
+  assert.equal((await getInvoice(first.id)).outstanding, "7000.00");
+  assert.equal((await getCustomerAccount(who.id)).summary.balance, "6000.00");
+  const again = await batch(9000, [{ invoiceId: second.id, amount: 5000 }, { invoiceId: first.id, amount: 3000 }], key);
+  assert.equal(again.receipts.length, 3, "the same request again records nothing new");
+  assert.equal((await getCustomerAccount(who.id)).summary.balance, "6000.00");
+});

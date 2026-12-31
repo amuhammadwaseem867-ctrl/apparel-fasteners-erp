@@ -2546,3 +2546,22 @@ navigation.
   "Thank you for your business" and their bank details.
 - The website (www.afgroup.com.hk/AF7, a standing rule) moved from the
   footer band to the company block at the top of AF7 documents.
+
+
+## D-113 Receive payment against the customer's invoices (2026-12-31)
+
+- Owner: "option add karo receive payment me customer invoice k against
+  record ho sari invoices khul k a jayen".
+- Receive payment (customer page) has two ways: Against invoices (the
+  default when any is open) and On account (settles the oldest dues
+  first, as before, D-052). Against invoices lists every open invoice of
+  the customer, oldest first, with its date, due date and what it owes,
+  and a "Receive now" box on each (Full fills what it owes; "Fill oldest
+  first" spreads the amount received over the oldest invoices). Each
+  invoice gets its own receipt (not above what it owes); what is left of
+  the amount received goes on account; more than received is refused.
+  One transaction, the same date, method and reference on each receipt;
+  the same request twice records nothing new
+  (POST /api/finance/receipts/batch, finance:create).
+- Only invoices in the customer ledger (D-104) are listed; the previous
+  ledger's lines are settled by payments on account.

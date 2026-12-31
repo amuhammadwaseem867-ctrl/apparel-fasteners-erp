@@ -32,13 +32,14 @@ import {
   outstandingAmount,
   paymentStatus,
   settleOldestFirst,
+  subtractMoney,
   sumAmounts,
   type LineAmounts,
 } from "./finance-rules";
 import { createOrderFromSheet, updateOrderFromSheet } from "../sales/order-sheet.service";
 import { changeSalesOrderStatus, getSalesOrder } from "../sales/sales.service";
 import { SALES_TAX_PERCENT } from "./finance.validation";
-import type { CreditNoteInput, InvoiceInput, InvoiceQuery, ManualInvoiceInput, ReceiptInput, ReceiptQuery } from "./finance.validation";
+import type { CreditNoteInput, InvoiceInput, InvoiceQuery, ManualInvoiceInput, ReceiptBatchInput, ReceiptInput, ReceiptQuery } from "./finance.validation";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const dec = (value: unknown) => normalizeDecimalString(String(value ?? "0"));
@@ -585,7 +586,19 @@ export async function recordReceipt(input: ReceiptInput, actorId: string) {
   const amount = money(toPlainDecimalString(input.amount));
 
   try {
-    const id = await db.transaction(async (tx) => {
+    const id = await db.transaction((tx) => insertReceipt(tx, input, amount, input.idempotencyKey, actorId));
+    return getReceipt(id);
+  } catch (error) {
+    if (isUnique(error, "idempotencyKey")) {
+      const original = await db.orm.public.CustomerReceipt.where({ idempotencyKey: input.idempotencyKey }).first();
+      if (original) return getReceipt(original.id);
+    }
+    throw error;
+  }
+}
+
+/* One receipt in a transaction: against an invoice (not above what it owes) or on account. */
+async function insertReceipt(tx: Tx, input: Omit<ReceiptInput, "amount" | "idempotencyKey">, amount: string, idempotencyKey: string, actorId: string) {
       let invoice: { id: string; customerId: string } | null = null;
       let customerId = input.customerId || "";
       if (input.invoiceId) {
@@ -612,7 +625,7 @@ export async function recordReceipt(input: ReceiptInput, actorId: string) {
         reference: input.reference || null,
         amount,
         notes: input.notes || null,
-        idempotencyKey: input.idempotencyKey,
+        idempotencyKey,
         createdBy: actorId,
       });
       await postCustomerReceipt(tx, receipt.id, actorId);
@@ -624,15 +637,49 @@ export async function recordReceipt(input: ReceiptInput, actorId: string) {
         metadata: { receiptNumber, invoiceId: invoice?.id ?? null, customerId, amount },
       }, tx);
       return receipt.id;
-    });
-    return getReceipt(id);
-  } catch (error) {
-    if (isUnique(error, "idempotencyKey")) {
-      const original = await db.orm.public.CustomerReceipt.where({ idempotencyKey: input.idempotencyKey }).first();
-      if (original) return getReceipt(original.id);
-    }
-    throw error;
+}
+
+/*
+ * One payment spread over the customer's invoices (D-113): each invoice
+ * gets its own receipt for the amount put against it (not above what it
+ * owes), and what is left of the payment goes on account (settling the
+ * oldest dues first). All in one transaction, the same date, method and
+ * reference on each; a repeat of the same request changes nothing.
+ */
+export async function recordReceiptBatch(input: ReceiptBatchInput, actorId: string) {
+  const replay = await db.orm.public.CustomerReceipt.where({ idempotencyKey: `${input.idempotencyKey}:0` }).first();
+  if (replay) return { receipts: await batchReceipts(input.idempotencyKey) };
+  const total = money(toPlainDecimalString(input.amount));
+  const lines = input.allocations.filter((line) => line.amount > 0);
+  const ids = new Set(lines.map((line) => line.invoiceId));
+  if (ids.size !== lines.length) throw new AppError("Each invoice only once.", { code: "VALIDATION_FAILED", status: 400 });
+  let allocated = "0.00";
+  for (const line of lines) allocated = addMoney(allocated, money(toPlainDecimalString(line.amount)));
+  if (compareMoney(allocated, total) > 0) {
+    throw new AppError(`The invoices take ${allocated}, more than the ${total} received.`, { code: "RECEIPT_ALLOCATION_EXCEEDS", status: 400 });
   }
+  const left = subtractMoney(total, allocated);
+  const common = { customerId: input.customerId, receiptDate: input.receiptDate, method: input.method, reference: input.reference, notes: input.notes };
+  try {
+    await db.transaction(async (tx) => {
+      let index = 0;
+      for (const line of lines) {
+        await insertReceipt(tx, { ...common, invoiceId: line.invoiceId }, money(toPlainDecimalString(line.amount)), `${input.idempotencyKey}:${index}`, actorId);
+        index += 1;
+      }
+      if (compareMoney(left, "0") > 0) await insertReceipt(tx, { ...common, invoiceId: "" }, left, `${input.idempotencyKey}:${index}`, actorId);
+    });
+  } catch (error) {
+    if (!isUnique(error, "idempotencyKey")) throw error;
+  }
+  return { receipts: await batchReceipts(input.idempotencyKey) };
+}
+
+async function batchReceipts(key: string) {
+  const list = await rows<{ id: string }>(db.runtime(), db.raw.sql`
+    select id::text as id from erp_customer_receipts where "idempotencyKey" like ${`${key}:%`} order by "createdAt", "receiptNumber"
+  `.returnsRow({ id: "pg/text@1" }).build());
+  return Promise.all(list.map((row) => getReceipt(row.id)));
 }
 
 export async function voidReceipt(id: string, reason: string, actorId: string) {
