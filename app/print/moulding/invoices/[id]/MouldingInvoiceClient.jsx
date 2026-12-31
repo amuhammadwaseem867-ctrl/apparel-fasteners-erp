@@ -38,6 +38,7 @@ export default function MouldingInvoiceClient({ id }) {
       <nav className="print-doc__toolbar" aria-label="Document actions">
         <Link href={`/moulding/orders/${order.id}`}>Back to order</Link>
         <button type="button" onClick={() => window.print()}>Print</button>
+        <a href={`/api/moulding/orders/${order.id}/invoice-excel`} download>Download Excel</a>
       </nav>
       <Af7Page
         company={company}

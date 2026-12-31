@@ -56,6 +56,7 @@ export default function MouldingOrderView({ id }) {
         <div className="inv-header__actions">
           <Link className="inv-link-button" href={`/print/moulding/orders/${id}`}>Print order sheet</Link>
           <Link className="inv-link-button" href={`/print/moulding/invoices/${id}`}>Print invoice</Link>
+          <a className="inv-link-button" href={`/api/moulding/orders/${id}/invoice-excel`} download title="This order's invoice as Excel">Invoice Excel</a>
           {data.status === "DRAFT" && can("sales:update") && <Link className="inv-link-button" href={`/moulding/orders/${id}/edit`}>Edit</Link>}
           {data.status === "DRAFT" && can("sales:approve") && <Button variant="primary" loading={busy === "confirm"} onClick={() => act({ action: "confirm" }, "Order confirmed.")}>Confirm order</Button>}
           {data.status !== "CANCELLED" && can("sales:approve") && (

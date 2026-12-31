@@ -2605,3 +2605,19 @@ navigation.
   and at least the reserved quantity (SALES_ORDER_HAS_RESERVATIONS).
   Production orders already made keep their own quantities. Invoices of a
   dispatched shipment still change by credit note.
+
+
+## D-116 Injection moulding invoices as Excel (2026-12-31)
+
+- Owner: "injection moulding invoices excel me download option ? q nai
+  dala".
+- Moulding invoices: Download all (Excel) — every moulding invoice in the
+  list (or the search), a row per line (invoice, date, type, customer, PO,
+  description, colour, size, unit, quantity, rate, amount; the invoice's
+  sales tax and total on its first line), with a TOTAL row — and on each
+  row Print and Excel (that invoice: company, customer, lines, totals,
+  bank details). The archived invoice's print page has Download Excel too,
+  and goes back to Moulding invoices for INJ-… documents.
+- A moulding order: Invoice Excel on the order page and Download Excel on
+  its invoice print. Routes: /api/moulding/invoices/excel,
+  /api/finance/invoice-archive/[id]/excel, /api/moulding/orders/[id]/invoice-excel.

@@ -98,3 +98,30 @@ test("D-107: injection moulding invoices and costings are listed under Injection
     await setMouldingCostRates({ rates: saved.rates, notCosted: saved.notCosted }, admin.id);
   }
 });
+
+test("D-116: moulding invoices download as Excel, one by one and all together", async () => {
+  const ExcelJS = (await import("exceljs")).default;
+  const { archivedInvoiceWorkbook, mouldingInvoicesWorkbook } = await import("../../server/moulding/moulding-invoice-excel.ts");
+  const [admin] = await db.runtime().query(db.raw.sql`select id::text as id from erp_users order by "createdAt" limit 1`.returnsRow({ id: "pg/text@1" }).build());
+  const run = Date.now().toString(36).toUpperCase();
+  const number = `INJ-X${run}`;
+  await importArchivedInvoices({ invoices: [{ number, kind: "SALES_TAX", date: "2026-09-07", customerName: "Excel moulding", subtotal: 2700, taxTotal: 486, totalAmount: 3186,
+    lines: [{ description: "Wax Tag String", size: "24 CM", unit: "Pcs", quantity: 1000, rate: 2.7, amount: 2700 }] }] }, admin.id);
+  const [archived] = await db.runtime().query(db.raw.sql`select id::text as id from erp_invoice_archive where number = ${number}`.returnsRow({ id: "pg/text@1" }).build());
+
+  const one = await archivedInvoiceWorkbook(archived.id);
+  assert.equal(one.fileName, `${number}.xlsx`);
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(one.buffer);
+  const values = book.worksheets[0].getSheetValues().filter(Boolean).map((row) => row.filter((cell) => cell !== undefined && cell !== null));
+  assert.ok(values.some((row) => row.includes("Wax Tag String") && row.includes(1000) && row.includes(2700)), "the line, with numbers as numbers");
+  assert.ok(values.some((row) => row.includes("Total") && row.includes(3186)));
+
+  const all = await mouldingInvoicesWorkbook(number);
+  const list = new ExcelJS.Workbook();
+  await list.xlsx.load(all.buffer);
+  const rows = list.worksheets[0].getSheetValues().filter(Boolean);
+  const line = rows.find((row) => row[1] === number);
+  assert.deepEqual([line[4], line[6], line[10], line[12], line[13], line[14]], ["Excel moulding", "Wax Tag String", 1000, 2700, 486, 3186]);
+  assert.equal(rows.at(-1)[1], "TOTAL");
+});

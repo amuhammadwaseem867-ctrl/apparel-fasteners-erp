@@ -30,7 +30,10 @@ export default function MouldingInvoicesPage() {
           <h1>Moulding invoices</h1>
           <p>Injection moulding invoices and proformas (INJ-…), as written. Their cost and profit are in Moulding costing.</p>
         </div>
-        <div className="inv-header__actions"><Link className="inv-link-button" href="/moulding/costing">Moulding costing</Link></div>
+        <div className="inv-header__actions">
+          <a className="inv-link-button" href={`/api/moulding/invoices/excel${search ? `?search=${encodeURIComponent(search)}` : ""}`} download title="Every moulding invoice in this list, a row per line, with totals">Download all (Excel)</a>
+          <Link className="inv-link-button" href="/moulding/costing">Moulding costing</Link>
+        </div>
       </header>
       <section className="inv-card">
         <div className="inv-dialog__grid" style={{ padding: 16 }}>
@@ -41,7 +44,7 @@ export default function MouldingInvoicesPage() {
             : rows.length === 0 ? <p className="inv-state">No moulding invoices.</p> : (
               <div className="inv-table-wrap">
                 <table className="inv-table">
-                  <thead><tr><th>Invoice</th><th>Customer</th><th>PO</th><th className="inv-num">Total</th><th>Type</th><th>Print</th></tr></thead>
+                  <thead><tr><th>Invoice</th><th>Customer</th><th>PO</th><th className="inv-num">Total</th><th>Type</th><th>Download</th></tr></thead>
                   <tbody>
                     {rows.map((row) => (
                       <tr key={row.id}>
@@ -50,7 +53,12 @@ export default function MouldingInvoicesPage() {
                         <td data-label="PO">{row.salesOrderNumber || "—"}</td>
                         <td data-label="Total" className="inv-num">{formatAmount(row.totalAmount)}</td>
                         <td data-label="Type"><span className="inv-badge">{TYPE_LABELS[row.invoiceType] ?? row.invoiceType}</span></td>
-                        <td data-label="Print"><Link className="inv-link-button" href={`/print/invoice-archive/${row.id}`}>Print</Link></td>
+                        <td data-label="Download">
+                          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                            <Link className="inv-link-button" href={`/print/invoice-archive/${row.id}`}>Print</Link>
+                            <a className="inv-link-button" href={`/api/finance/invoice-archive/${row.id}/excel`} download title={`${row.invoiceNumber} as Excel`}>Excel</a>
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
