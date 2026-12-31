@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import Alert from "@/components/ui/Alert";
+import { MOULDING_ORDER_STATUS_LABELS, mouldingStageLabel } from "@/config/moulding";
 import { apiRequest } from "@/lib/api/client";
 import useCurrentUser from "@/lib/auth/useCurrentUser";
 import {
@@ -455,6 +456,62 @@ export default function DashboardPage() {
               )}
             </section>
           </div>
+
+          {view.moulding && (
+            <section className="dashboard__panel dash-rise">
+              <div className="dashboard__panel-header">
+                <div>
+                  <span className="dashboard__panel-kicker">Injection moulding</span>
+                  <h3>Moulding Orders</h3>
+                </div>
+                <Link className="dashboard__text-button" href="/moulding/orders">View all</Link>
+              </div>
+              <div className="dashboard__stats" style={{ padding: 18, marginBottom: 0 }}>
+                <StatCard icon={ShoppingCart} label="Moulding orders" value={formatCount(view.moulding.orders)} note="in this period" />
+                <StatCard icon={CheckCircle2} label="Confirmed" value={formatCount(view.moulding.confirmed)} note={`${formatCount(view.moulding.draft)} draft`} />
+                <StatCard icon={Package} label="Order value" value={formatAmount(view.moulding.value)} note="confirmed and draft, with tax" />
+              </div>
+              {view.moulding.recent.length ? (
+                <div className="dashboard__table-wrap">
+                  <table className="dashboard__table">
+                    <thead>
+                      <tr>
+                        <th>Order</th>
+                        <th>Customer</th>
+                        <th>PO #</th>
+                        <th>Order date</th>
+                        <th>Delivery</th>
+                        <th>Status</th>
+                        <th className="dashboard__num">Quantity</th>
+                        <th className="dashboard__num">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {view.moulding.recent.map((order) => (
+                        <tr key={order.id}>
+                          <td><Link href={`/moulding/orders/${encodeURIComponent(order.id)}`}>{order.orderNumber}</Link></td>
+                          <td>{order.customerName}</td>
+                          <td>{order.customerPo || "—"}</td>
+                          <td>{formatDate(order.orderDate)}</td>
+                          <td>{formatDate(order.deliveryDate)}</td>
+                          <td>
+                            <span className={`dashboard__status dashboard__status--${order.status === "CONFIRMED" ? "approved" : String(order.status).toLowerCase()}`}>
+                              {MOULDING_ORDER_STATUS_LABELS[order.status] ?? order.status}
+                            </span>
+                            {order.stage && <small style={{ display: "block" }}>{mouldingStageLabel(order.stage)}</small>}
+                          </td>
+                          <td className="dashboard__num">{formatCount(Number(order.quantity))}</td>
+                          <td className="dashboard__num">{formatAmount(order.totalAmount)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="dashboard__panel-empty">No moulding orders yet.</p>
+              )}
+            </section>
+          )}
 
           {view.inventory && (
             <section className="dashboard__panel dash-rise">

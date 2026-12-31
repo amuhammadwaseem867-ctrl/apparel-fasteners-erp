@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
+import { db } from "../../server/core/database/client.ts";
 
 import { changeInvoice, createManualInvoice, getInvoice, updateInvoiceLedger, updateManualInvoice } from "../../server/finance/finance.service.ts";
 import { manualInvoiceSchema } from "../../server/finance/finance.validation.ts";
@@ -119,6 +120,17 @@ test("production for an approved invoice carries the order's number", async () =
   await changeInvoice(fresh.id, "issue", "", actor);
   const trace = await sendOrderToProduction(fresh.salesOrderId, actor);
   assert.deepEqual(trace.production.map((item) => item.orderNumber).sort(), [`${fresh.invoiceNumber}-1`, `${fresh.invoiceNumber}-2`]);
-  await assert.rejects(updateManualInvoice(fresh.id, manualInvoiceSchema.parse({ idempotencyKey: randomUUID(), sheet: { customerId: ctx.customer.id, orderDate: "2026-10-20", lines } }), actor),
-    (error) => error.code === "INVOICE_ORDER_IN_PROGRESS", "in production: no longer editable");
+  // D-115: still editable in production; the order's lines keep their ids, so production stays linked.
+  const before = (await getSalesOrder(fresh.salesOrderId)).lines.map((line) => line.id).sort();
+  const edited = await updateManualInvoice(fresh.id, manualInvoiceSchema.parse({ idempotencyKey: randomUUID(), sheet: { customerId: ctx.customer.id, orderDate: "2026-10-20", lines: lines.map((line, index) => (index === 0 ? { ...line, quantity: line.quantity + 100 } : line)) } }), actor);
+  assert.ok(Number(edited.totalAmount) > Number(fresh.totalAmount), "the edit is saved");
+  const after = await getSalesOrder(fresh.salesOrderId);
+  assert.deepEqual(after.lines.map((line) => line.id).sort(), before, "the same order lines, edited in place");
+  const linked = (await db.runtime().query(db.raw.sql`
+    select count(*)::text as n from erp_production_orders p join erp_sales_order_lines l on l.id = p."salesOrderLineId" where p."salesOrderId" = ${fresh.salesOrderId}::uuid
+  `.returnsRow({ n: "pg/text@1" }).build()))[0].n;
+  assert.equal(Number(linked), 2, "both production orders still point at their lines");
+  // A line already in production cannot be dropped.
+  await assert.rejects(updateManualInvoice(fresh.id, manualInvoiceSchema.parse({ idempotencyKey: randomUUID(), sheet: { customerId: ctx.customer.id, orderDate: "2026-10-20", lines: lines.slice(0, 1) } }), actor),
+    (error) => error.code === "SALES_ORDER_LINE_IN_USE");
 });

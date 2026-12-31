@@ -278,8 +278,8 @@ function invoiceLinesFor(orderLines: OrderLineForInvoice[], taxPercent: number) 
 
 /*
  * Edits an invoice made first: its order sheet and its lines change together.
- * A confirmed (issued) one can be edited too (D-104), as long as its order has
- * not gone on to production, packing or dispatch and the new total is not
+ * A confirmed (issued) one can be edited too (D-104), also once its order is in
+ * production, packing or dispatch (D-115), as long as the new total is not
  * below what was already credited and received; the customer ledger keeps
  * the amount it was given until "Update customer ledger" is pressed again.
  */
@@ -290,17 +290,9 @@ export async function updateManualInvoice(id: string, input: ManualInvoiceInput,
   if (invoice.shipmentId || (invoice.status !== "DRAFT" && invoice.status !== "ISSUED")) {
     throw new AppError(invoice.shipmentId ? "An invoice for a dispatched shipment cannot be edited; use a credit note." : "A cancelled invoice cannot be edited.", { code: "INVOICE_STATUS_CONFLICT", status: 409 });
   }
+  // D-115: editable even when its order is in production, packing or dispatch; the order's
+  // lines are changed in place, so what was made for them stays linked.
   const issued = invoice.status === "ISSUED";
-  if (issued) {
-    const [downstream] = await rows<{ n: string }>(db.runtime(), db.raw.sql`
-      select ((select count(*) from erp_production_orders p where p."salesOrderId" = ${invoice.salesOrderId}::uuid)
-        + (select count(*) from erp_shipments s where s."salesOrderId" = ${invoice.salesOrderId}::uuid and s.status <> 'CANCELLED')
-        + (select count(*) from erp_packing_lists k where k."salesOrderId" = ${invoice.salesOrderId}::uuid))::text as n
-    `.returnsRow({ n: "pg/text@1" }).build());
-    if (Number(downstream.n) > 0) {
-      throw new AppError("This invoice's order is already in production, packing or dispatch: its lines can no longer change. Use a credit note.", { code: "INVOICE_ORDER_IN_PROGRESS", status: 409 });
-    }
-  }
   const taxPercent = input.invoiceType === "NON_TAX" ? 0 : SALES_TAX_PERCENT;
   const current = await getSalesOrder(invoice.salesOrderId);
   const order = await updateOrderFromSheet(invoice.salesOrderId, {

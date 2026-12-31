@@ -2584,3 +2584,24 @@ navigation.
   The moulding ORDER SHEET print shows "Customer PO #" under the order
   no. (as the moulding invoice already did). The order form, the order
   page and the orders list already had it.
+
+
+## D-115 Moulding orders on the dashboard; invoices editable in production (2026-12-31)
+
+- Owner: "injection moulding k orders dashboard me show hony chahiye aur
+  invoice edit karny py blocker ata this invoice order is already in
+  production packing or dispatch wo khatam karo".
+- Dashboard (sales:view): an "Injection moulding · Moulding Orders" panel:
+  the period's moulding orders, confirmed (and draft) and their value, and
+  the latest 8 orders (order, customer, PO #, dates, status and stage,
+  quantity, total), linking to each order.
+- A confirmed invoice can now be edited also once its order is in
+  production, packing or dispatch (INVOICE_ORDER_IN_PROGRESS is gone).
+  An order's lines are now edited in place: line 1 stays line 1 with its
+  id, so production orders, shipments, reservations and shortfalls stay
+  linked; added lines are new. A line can be removed only if it is not in
+  production, on a shipment or holding reserved stock
+  (SALES_ORDER_LINE_IN_USE); a line holding reserved stock keeps its item
+  and at least the reserved quantity (SALES_ORDER_HAS_RESERVATIONS).
+  Production orders already made keep their own quantities. Invoices of a
+  dispatched shipment still change by credit note.

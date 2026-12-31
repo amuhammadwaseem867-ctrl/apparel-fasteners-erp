@@ -359,7 +359,7 @@ test("two concurrent identical status changes: exactly one succeeds", async () =
   }
 });
 
-test("a draft order with line reservations cannot have its lines replaced", async () => {
+test("a line holding reserved stock keeps its item and at least the reserved quantity (D-115)", async () => {
   const item = await product("EDT", "Pcs");
   await post("GOODS_RECEIPT", [{ productId: item.id, locationId: locA.id, quantity: 5 }]);
   const customer = await createCustomer({ code: `C3-${run}`, name: "Edit customer" }, actor);
@@ -378,9 +378,13 @@ test("a draft order with line reservations cannot have its lines replaced", asyn
     salesOrderLineId: order.lines[0].id,
   }, actor);
 
-  await expectCode(updateSalesOrder(order.id, input, actor), "SALES_ORDER_HAS_RESERVATIONS");
+  // Same item and quantity: editable, the line (and its reservation) kept.
+  const kept = await updateSalesOrder(order.id, { ...input, notes: "kept" }, actor);
+  assert.equal(kept.lines[0].id, order.lines[0].id);
+  await expectCode(updateSalesOrder(order.id, { ...input, lines: [{ ...input.lines[0], quantity: 1 }] }, actor), "SALES_ORDER_HAS_RESERVATIONS");
+  await expectCode(updateSalesOrder(order.id, { ...input, lines: [] }, actor), "SALES_ORDER_LINE_IN_USE");
 
   await releaseReservation(reservation.id, { idempotencyKey: randomUUID() }, actor);
-  const edited = await updateSalesOrder(order.id, { ...input, notes: "edited" }, actor);
+  const edited = await updateSalesOrder(order.id, { ...input, lines: [{ ...input.lines[0], quantity: 1 }], notes: "edited" }, actor);
   assert.equal(edited.notes, "edited");
 });

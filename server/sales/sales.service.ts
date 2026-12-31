@@ -242,6 +242,56 @@ async function saveOrderLines(
   }
 }
 
+/*
+ * Edits an order's lines in place (D-115): line 1 stays line 1 (its id
+ * kept), so production orders, shipments, reservations and shortfalls made
+ * for a line still point at it after the invoice is edited; lines added get
+ * new ids. A line removed from the end is deleted, unless it is already in
+ * production, on a shipment or holding reserved stock.
+ */
+async function replaceOrderLines(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  orderId: string,
+  input: SalesOrderInput,
+  products: Awaited<ReturnType<typeof validateOrderReferences>>,
+) {
+  const existing = (await tx.orm.public.SalesOrderLine.where({ salesOrderId: orderId }).all())
+    .sort((a, b) => Number(a.lineNo) - Number(b.lineNo));
+  for (const [index, line] of input.lines.entries()) {
+    const product = line.kind === "catalog" ? products.get(line.productId) : undefined;
+    const kept = existing[index];
+    const snapshot = lineSnapshot(line, product);
+    if (kept) {
+      // Stock reserved for the line stays with it: same item, and not less than is reserved.
+      const [reserved] = (await tx.query(db.raw.sql`
+        select coalesce(sum(quantity), 0)::text as quantity from erp_stock_reservations where "salesOrderLineId" = ${kept.id}::uuid and status = 'ACTIVE'
+      `.returnsRow({ quantity: "pg/text@1" }).build())) as unknown as Array<{ quantity: string }>;
+      if (Number(reserved.quantity) > 0 && ((snapshot.productId ?? null) !== (kept.productId ?? null) || Number(snapshot.quantity) < Number(reserved.quantity))) {
+        throw new AppError(`Line ${index + 1} holds reserved stock: keep its item and at least ${reserved.quantity}, or release the reservation first.`, {
+          code: "SALES_ORDER_HAS_RESERVATIONS",
+          status: 409,
+        });
+      }
+      await tx.orm.public.SalesOrderLine.where({ id: kept.id }).update({ lineNo: index + 1, ...snapshot });
+    }
+    else await tx.orm.public.SalesOrderLine.create({ salesOrderId: orderId, lineNo: index + 1, ...snapshot });
+  }
+  for (const removed of existing.slice(input.lines.length)) {
+    const [used] = (await tx.query(db.raw.sql`
+      select ((select count(*) from erp_production_orders p where p."salesOrderLineId" = ${removed.id}::uuid and p.status <> 'CANCELLED')
+        + (select count(*) from erp_shipment_lines l join erp_shipments s on s.id = l."shipmentId" where l."salesOrderLineId" = ${removed.id}::uuid and s.status <> 'CANCELLED')
+        + (select count(*) from erp_stock_reservations r where r."salesOrderLineId" = ${removed.id}::uuid and r.status = 'ACTIVE'))::text as n
+    `.returnsRow({ n: "pg/text@1" }).build())) as unknown as Array<{ n: string }>;
+    if (Number(used.n) > 0) {
+      throw new AppError(`Line ${removed.lineNo} (${removed.productName ?? "item"}) is already in production, on a shipment or holding reserved stock: change it rather than remove it.`, {
+        code: "SALES_ORDER_LINE_IN_USE",
+        status: 409,
+      });
+    }
+    await tx.orm.public.SalesOrderLine.where({ id: removed.id }).delete();
+  }
+}
+
 /* The next AF7-YY-NNNN number (D-048): one running serial; YY is the order date's year. */
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -464,20 +514,6 @@ export async function updateSalesOrder(
       });
     }
 
-    // Editing replaces every line (new line ids). Reservations made
-    // against specific lines would be orphaned, so they must be released
-    // first.
-    const lineReservation = await tx.orm.public.StockReservation
-      .where({ salesOrderId: id, status: "ACTIVE" })
-      .where((reservation) => reservation.salesOrderLineId.isNotNull())
-      .first();
-    if (lineReservation) {
-      throw new AppError("Release this order's line reservations before editing its lines.", {
-        code: "SALES_ORDER_HAS_RESERVATIONS",
-        status: 409,
-      });
-    }
-
     await tx.orm.public.SalesOrder.where({ id }).update({
       customerId: input.customerId,
       orderDate: input.orderDate,
@@ -487,8 +523,7 @@ export async function updateSalesOrder(
       ...totals,
       updatedAt: new Date().toISOString(),
     });
-    await tx.orm.public.SalesOrderLine.where({ salesOrderId: id }).deleteAll();
-    await saveOrderLines(tx, id, input, products);
+    await replaceOrderLines(tx, id, input, products);
   });
 
   await recordAuditEvent({

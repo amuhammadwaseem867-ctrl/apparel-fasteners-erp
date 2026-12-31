@@ -73,6 +73,29 @@ function countStatuses(
   };
 }
 
+/* Injection moulding orders (D-079, D-115): the period's counts and value, and the latest orders. */
+async function mouldingSnapshot(dateFrom: string, dateTo: string) {
+  const T = "pg/text@1" as const;
+  const [totals] = (await db.runtime().query(db.raw.sql`
+    select count(*)::text as orders,
+      count(*) filter (where status = 'CONFIRMED')::text as confirmed,
+      count(*) filter (where status = 'DRAFT')::text as draft,
+      coalesce(sum("totalAmount") filter (where status <> 'CANCELLED'), 0)::text as value
+    from erp_moulding_orders where "orderDate" >= ${dateFrom} and "orderDate" <= ${dateTo}
+  `.returnsRow({ orders: T, confirmed: T, draft: T, value: T }).build())) as unknown as Array<Record<string, string>>;
+  const recent = (await db.runtime().query(db.raw.sql`
+    select o.id::text as id, o."orderNumber", c.name as "customerName", coalesce(o."customerPo", '') as "customerPo", o."orderDate",
+      coalesce(o."deliveryDate", '') as "deliveryDate", o.status, coalesce(o.stage, '') as stage, o."totalAmount"::text as "totalAmount",
+      (select coalesce(sum(l.quantity), 0) from erp_moulding_order_lines l where l."orderId" = o.id)::text as quantity
+    from erp_moulding_orders o join erp_customers c on c.id = o."customerId"
+    order by o."createdAt" desc limit 8
+  `.returnsRow({ id: T, orderNumber: T, customerName: T, customerPo: T, orderDate: T, deliveryDate: T, status: T, stage: T, totalAmount: T, quantity: T }).build())) as unknown as Array<Record<string, string>>;
+  return {
+    orders: Number(totals.orders), confirmed: Number(totals.confirmed), draft: Number(totals.draft), value: roundMoney(Number(totals.value)),
+    recent,
+  };
+}
+
 export async function getDashboard(
   period: DashboardPeriod = "30d",
   permissions: string[] = [],
@@ -309,6 +332,9 @@ export async function getDashboard(
 
     // Each section only for users who may view that module.
     operations: await operationsSnapshot(dateFrom, dateTo, permissions),
+
+    // Injection moulding (D-115): its own orders, for users who see sales.
+    moulding: permissions.includes("sales:view") ? await mouldingSnapshot(dateFrom, dateTo) : null,
 
     modules: {
       customers: true,
