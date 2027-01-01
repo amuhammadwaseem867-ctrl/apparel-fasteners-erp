@@ -81,6 +81,37 @@ export async function syncInvoiceLedger(tx: Tx, invoiceId: string, actorId: stri
   return { changed: Boolean(id) || active.length > 0, first: false };
 }
 
+/*
+ * Injection moulding order to the customer ledger (D-120), as an invoice
+ * (D-104): Dr AR total / Cr Sales (amount before tax), Cr Output tax, on the
+ * order date. "Update customer ledger" posts it; after an edit the posting
+ * the ledger carries is reversed and the current amounts posted; nothing
+ * happens when the ledger already matches. remove: reverses it (out of the
+ * ledger, e.g. when the order is cancelled).
+ */
+export async function syncMouldingOrderLedger(tx: Tx, orderId: string, actorId: string, remove = false) {
+  const [order] = (await tx.query(db.raw.sql`
+    select "orderNumber", "orderDate", subtotal::text as subtotal, "taxTotal"::text as tax, "totalAmount"::text as total
+    from erp_moulding_orders where id = ${orderId}::uuid
+  `.returnsRow({ orderNumber: "pg/text@1", orderDate: "pg/text@1", subtotal: "pg/text@1", tax: "pg/text@1", total: "pg/text@1" }).build())) as unknown as Array<Record<string, string>>;
+  const entries = await tx.orm.public.JournalEntry.where({ sourceType: "MouldingOrder", sourceId: orderId }).all();
+  const reversed = new Set(entries.map((entry) => entry.reversesEntryId).filter(Boolean));
+  const active = entries.filter((entry) => !entry.reversesEntryId && !reversed.has(entry.id));
+  const lines: PostingLine[] = [
+    { account: "AR", debit: m(order.total) },
+    { account: "SALES", credit: m(order.subtotal) },
+    { account: "OUTPUT_TAX", credit: m(order.tax) },
+  ];
+  if (!remove && active.length === 1 && cents(String(active[0].totalAmount)) === cents(order.total) && active[0].entryDate === order.orderDate) return { changed: false };
+  for (const entry of active) {
+    await reverseEntryInTransaction(tx, entry.id, entry.entryDate, `Moulding invoice ${order.orderNumber} ${remove ? "taken out of the customer ledger" : "changed: ledger updated"}`, actorId,
+      { type: "MouldingOrder", id: orderId, event: `${entry.sourceEvent ?? "POSTED"}-REVERSED-${entries.length + 1}` });
+  }
+  if (remove) return { changed: active.length > 0 };
+  const id = await post(tx, order.orderDate, `Moulding invoice ${order.orderNumber}`, { type: "MouldingOrder", id: orderId, event: entries.length ? `UPDATED-${entries.length + 1}` : "POSTED" }, lines, actorId);
+  return { changed: Boolean(id) || active.length > 0 };
+}
+
 /* Reverses the invoice's postings the ledger still carries (D-108); returns how many. */
 export async function removeInvoiceLedger(tx: Tx, invoiceId: string, actorId: string) {
   const invoice = (await tx.orm.public.Invoice.where({ id: invoiceId }).first())!;

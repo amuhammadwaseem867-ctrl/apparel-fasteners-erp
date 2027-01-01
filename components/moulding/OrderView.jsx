@@ -27,6 +27,21 @@ export default function MouldingOrderView({ id }) {
   const [message, setMessage] = useState("");
   const data = order.data;
 
+  /* D-120: "Update to ledger": the delivered order's invoice into the customer ledger. */
+  async function updateLedger() {
+    setBusy("ledger");
+    setMessage("");
+    try {
+      await apiRequest(`/api/moulding/orders/${id}/ledger`, { method: "POST" });
+      setMessage("Posted to the customer ledger.");
+      order.reload();
+    } catch (cause) {
+      setMessage(cause.message);
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function act(body, label) {
     setBusy(body.action);
     setMessage("");
@@ -59,6 +74,12 @@ export default function MouldingOrderView({ id }) {
           <a className="inv-link-button" href={`/api/moulding/orders/${id}/invoice-excel`} download title="This order's invoice as Excel">Invoice Excel</a>
           {data.status !== "CANCELLED" && can("sales:update") && <Link className="inv-link-button" href={`/moulding/orders/${id}/edit`}>{data.status === "DRAFT" ? "Edit" : "Edit order / invoice"}</Link>}
           {data.status === "DRAFT" && can("sales:approve") && <Button variant="primary" loading={busy === "confirm"} onClick={() => act({ action: "confirm" }, "Order confirmed.")}>Confirm order</Button>}
+          {data.status !== "CANCELLED" && data.stage !== "delivered" && can("sales:approve") && (
+            <Button variant="primary" loading={busy === "deliver"} onClick={() => act({ action: "deliver" }, "Order delivered.")}>Order delivered</Button>
+          )}
+          {data.status === "CONFIRMED" && data.stage === "delivered" && !data.ledgerUpToDate && can("finance:approve") && (
+            <Button variant="primary" loading={busy === "ledger"} onClick={updateLedger}>{data.inLedger ? "Update to ledger (changed)" : "Update to ledger"}</Button>
+          )}
           {data.status !== "CANCELLED" && can("sales:approve") && (
             <Button variant="secondary" loading={busy === "cancel"} onClick={() => {
               const reason = window.prompt(`Cancel ${data.orderNumber}? Give the reason:`);
@@ -69,6 +90,16 @@ export default function MouldingOrderView({ id }) {
       </header>
 
       {message && <p className="inv-dialog__success" role="status">{message}</p>}
+      {data.status !== "CANCELLED" && (
+        <p className="inv-state" style={{ textAlign: "left" }}>
+          <strong>Customer ledger:</strong>{" "}
+          {data.inLedger
+            ? data.ledgerUpToDate
+              ? `in the ledger (${formatAmount(data.ledgerAmount)}).`
+              : `the ledger has ${formatAmount(data.ledgerAmount)}; the invoice changed to ${formatAmount(data.totalAmount)}. Press "Update to ledger (changed)".`
+            : data.stage === "delivered" ? "not yet: press \"Update to ledger\"." : "goes in after delivery: press \"Order delivered\", then \"Update to ledger\"."}
+        </p>
+      )}
       {!priced && <p className="inv-state">No rates on this order yet: the invoice prints without amounts until rates are added (edit the draft).</p>}
 
       {data.status === "CONFIRMED" && (

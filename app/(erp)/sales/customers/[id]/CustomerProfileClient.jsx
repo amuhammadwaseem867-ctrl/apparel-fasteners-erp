@@ -111,15 +111,16 @@ function Ledger({ customerId, version, editable, onChanged }) {
 
   async function remove(row) {
     const invoice = row.kind === "INVOICE";
-    const question = invoice
-      ? `Take invoice ${row.reference} out of the customer ledger? The invoice stays; "Update customer ledger" on it puts it back.`
+    const moulding = row.kind === "MOULDING";
+    const question = invoice || moulding
+      ? `Take invoice ${row.reference} out of the customer ledger? The invoice stays; "${moulding ? "Update to ledger" : "Update customer ledger"}" on it puts it back.`
       : `Delete the line ${row.reference || row.particulars} (${formatAmount(row.debit !== "0.00" ? row.debit : row.credit)}) from the ledger?`;
     if (!window.confirm(question)) return;
     setBusy(row.sourceId);
     setMessage("");
     try {
-      await apiRequest(invoice ? `/api/finance/invoices/${row.sourceId}/ledger` : `/api/customers/${customerId}/ledger/lines/${row.sourceId}`, { method: "DELETE" });
-      done(invoice ? `${row.reference} taken out of the ledger.` : `${row.reference || "The line"} deleted.`);
+      await apiRequest(invoice ? `/api/finance/invoices/${row.sourceId}/ledger` : moulding ? `/api/moulding/orders/${row.sourceId}/ledger` : `/api/customers/${customerId}/ledger/lines/${row.sourceId}`, { method: "DELETE" });
+      done(invoice || moulding ? `${row.reference} taken out of the ledger.` : `${row.reference || "The line"} deleted.`);
     } catch (cause) {
       setMessage(cause.message);
     } finally {
@@ -147,7 +148,7 @@ function Ledger({ customerId, version, editable, onChanged }) {
               {data.rows.map((row, index) => (
                 <tr key={`${row.kind}-${row.sourceId ?? index}`}>
                   <td data-label="Date">{day(row.date)}</td>
-                  <td data-label="Ref. no.">{row.kind === "INVOICE" ? <Link href={`/finance/invoices/${row.sourceId}`}>{row.reference}</Link> : row.kind === "RECEIPT" ? <Link href={`/print/receipts/${row.sourceId}`}>{row.reference}</Link> : row.documentId ? <Link href={`/print/invoice-archive/${row.documentId}`} title="Open the invoice">{row.reference}</Link> : row.reference || "—"}</td>
+                  <td data-label="Ref. no.">{row.kind === "INVOICE" ? <Link href={`/finance/invoices/${row.sourceId}`}>{row.reference}</Link> : row.kind === "MOULDING" ? <Link href={`/moulding/orders/${row.sourceId}`}>{row.reference}</Link> : row.kind === "RECEIPT" ? <Link href={`/print/receipts/${row.sourceId}`}>{row.reference}</Link> : row.documentId ? <Link href={`/print/invoice-archive/${row.documentId}`} title="Open the invoice">{row.reference}</Link> : row.reference || "—"}</td>
                   <td data-label="Particulars">{row.particulars}</td>
                   <td data-label="Debit" className="inv-num">{amount(row.debit)}</td>
                   <td data-label="Credit" className="inv-num">{amount(row.credit)}</td>
@@ -157,6 +158,10 @@ function Ledger({ customerId, version, editable, onChanged }) {
                       {row.kind === "OLD" && <>
                         <button type="button" className="inv-link-button" onClick={() => setEditing(row)}>Edit</button>{" "}
                         <button type="button" className="inv-link-button" disabled={busy === row.sourceId} onClick={() => remove(row)}>Delete</button>
+                      </>}
+                      {row.kind === "MOULDING" && <>
+                        <Link className="inv-link-button" href={`/moulding/orders/${row.sourceId}/edit`} title="Edit the moulding order and invoice, then Update to ledger">Edit</Link>{" "}
+                        <button type="button" className="inv-link-button" disabled={busy === row.sourceId} onClick={() => remove(row)} title="Take the moulding invoice out of the customer ledger">Delete</button>
                       </>}
                       {row.kind === "INVOICE" && <>
                         <Link className="inv-link-button" href={`/finance/invoices/${row.sourceId}`} title="Edit the invoice (date, lines), then Update customer ledger">Edit</Link>{" "}

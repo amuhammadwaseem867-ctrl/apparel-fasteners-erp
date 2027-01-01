@@ -28,7 +28,7 @@ export default function CustomerPaymentDialog({ customer, invoices, oldInvoices 
     // The previous ledger's invoices (D-113): no invoice record, paid against by number.
     ...oldInvoices
       .filter((invoice) => Number(invoice.outstanding) > 0)
-      .map((invoice) => ({ id: `old:${invoice.reference}`, invoiceNumber: invoice.reference, invoiceDate: invoice.date, dueDate: "", outstanding: invoice.outstanding, old: true })),
+      .map((invoice) => ({ id: `old:${invoice.reference}`, invoiceNumber: invoice.reference, invoiceDate: invoice.date, dueDate: "", outstanding: invoice.outstanding, old: true, moulding: Boolean(invoice.moulding) })),
   ].sort((a, b) => String(a.invoiceDate).localeCompare(String(b.invoiceDate)) || String(a.invoiceNumber).localeCompare(String(b.invoiceNumber)));
   const [mode, setMode] = useState(open.length ? "invoices" : "account");
   const [values, setValues] = useState({ receiptDate: today(), method: "BANK_TRANSFER", reference: "", amount: "", notes: "" });
@@ -128,7 +128,7 @@ export default function CustomerPaymentDialog({ customer, invoices, oldInvoices 
                     const tooMuch = cents(allocations[invoice.id]) > cents(invoice.outstanding);
                     return (
                       <tr key={invoice.id}>
-                        <td data-label="Invoice"><strong>{invoice.invoiceNumber}</strong>{invoice.old && <small> · previous ledger</small>}</td>
+                        <td data-label="Invoice"><strong>{invoice.invoiceNumber}</strong>{invoice.old && <small> · {invoice.moulding ? "moulding" : "previous ledger"}</small>}</td>
                         <td data-label="Date">{day(invoice.invoiceDate)}</td>
                         <td data-label="Due">{day(invoice.dueDate)}</td>
                         <td data-label="Owes" className="inv-num">{formatAmount(invoice.outstanding)}</td>

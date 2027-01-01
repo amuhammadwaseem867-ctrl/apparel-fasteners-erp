@@ -121,12 +121,15 @@ export async function getCustomerAccount(customerId: string) {
   };
 }
 
-/* The previous ledger's invoice lines still owing (after payments, oldest first), one row per invoice number. */
+/*
+ * The previous ledger's invoice lines still owing (after payments, oldest first), one row per invoice number,
+ * and moulding invoices in the customer ledger (D-120, marked moulding): paid against by number.
+ */
 export async function openOldInvoices(customerId: string) {
-  const byReference = new Map<string, { reference: string; date: string; outstanding: string }>();
+  const byReference = new Map<string, { reference: string; date: string; outstanding: string; moulding: boolean }>();
   for (const due of await openDues(customerId)) {
-    if (due.kind !== "OLD" || !due.reference) continue;
-    const entry = byReference.get(due.reference) ?? { reference: due.reference, date: due.date, outstanding: "0.00" };
+    if ((due.kind !== "OLD" && due.kind !== "MOULDING") || !due.reference) continue;
+    const entry = byReference.get(due.reference) ?? { reference: due.reference, date: due.date, outstanding: "0.00", moulding: due.kind === "MOULDING" };
     entry.outstanding = addMoney(entry.outstanding, cash(due.outstanding));
     if (due.date < entry.date) entry.date = due.date;
     byReference.set(due.reference, entry);

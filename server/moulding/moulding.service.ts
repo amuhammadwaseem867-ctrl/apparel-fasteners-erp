@@ -11,6 +11,7 @@ import { MOULDING_STAGE_KEYS } from "../../config/moulding.js";
 import { recordAuditEvent } from "../auth/audit.service";
 import { db } from "../core/database/client";
 import { AppError } from "../core/errors/app-error";
+import { syncMouldingOrderLedger } from "../ledger/postings";
 
 type Runner = Parameters<Parameters<typeof db.transaction>[0]>[0] | ReturnType<typeof db.runtime>;
 async function rows<T>(runner: Runner, plan: unknown) {
@@ -206,6 +207,8 @@ export const mouldingOrderActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("cancel"), reason: z.string().trim().min(3, "Give a reason.").max(300) }),
   // The stage list is a placeholder (config/moulding.js); "" clears it.
   z.object({ action: z.literal("stage"), stage: z.string().trim().max(40) }),
+  // D-120: "Order delivered": confirmed (if still a draft) and at the Delivered stage in one step.
+  z.object({ action: z.literal("deliver") }),
 ]);
 
 function totals(lines: z.infer<typeof lineSchema>[], invoiceType: string) {
@@ -291,16 +294,25 @@ export async function changeMouldingOrder(id: string, input: unknown, actorId: s
     if (order.status !== "DRAFT") throw new AppError("Only a draft order can be confirmed.", { code: "MOULDING_ORDER_NOT_DRAFT", status: 409 });
   } else if (action.action === "cancel") {
     if (order.status === "CANCELLED") throw new AppError("This order is already cancelled.", { code: "MOULDING_ORDER_CANCELLED", status: 409 });
+  } else if (action.action === "deliver") {
+    if (order.status === "CANCELLED") throw new AppError("A cancelled order cannot be delivered.", { code: "MOULDING_ORDER_CANCELLED", status: 409 });
   } else {
     if (order.status !== "CONFIRMED") throw new AppError("Confirm the order before moving it through the process.", { code: "MOULDING_ORDER_NOT_CONFIRMED", status: 409 });
     if (action.stage && !MOULDING_STAGE_KEYS.includes(action.stage)) throw new AppError("Unknown stage.", { code: "VALIDATION_FAILED", status: 400 });
   }
-  const status = action.action === "confirm" ? "CONFIRMED" : action.action === "cancel" ? "CANCELLED" : order.status;
-  const stage = action.action === "stage" ? (action.stage || null) : order.stage;
+  const status = action.action === "confirm" || action.action === "deliver" ? "CONFIRMED" : action.action === "cancel" ? "CANCELLED" : order.status;
+  const stage = action.action === "stage" ? (action.stage || null) : action.action === "deliver" ? "delivered" : order.stage;
   const note = action.action === "cancel" ? `${order.notes ? `${order.notes}\n` : ""}Cancelled: ${action.reason}` : order.notes;
-  await rows(db.runtime(), db.raw.sql`
-    update erp_moulding_orders set status = ${status}, stage = nullif(${stage ?? ""}, ''), notes = nullif(${note ?? ""}, ''), "updatedAt" = now() where id = ${id}::uuid returning id::text as id
-  `.returnsRow({ id: T }).build());
+  if (status === "CANCELLED" && order.inLedger && order.paymentsReceived > 0) {
+    throw new AppError("Payments are recorded against this moulding invoice: void them first, then cancel.", { code: "MOULDING_ORDER_HAS_PAYMENTS", status: 409 });
+  }
+  await db.transaction(async (tx) => {
+    await rows(tx, db.raw.sql`
+      update erp_moulding_orders set status = ${status}, stage = nullif(${stage ?? ""}, ''), notes = nullif(${note ?? ""}, ''), "updatedAt" = now() where id = ${id}::uuid returning id::text as id
+    `.returnsRow({ id: T }).build());
+    // D-120: a cancelled order leaves the customer ledger.
+    if (status === "CANCELLED" && order.inLedger) await syncMouldingOrderLedger(tx as never, id, actorId, true);
+  });
   await recordAuditEvent({ actorId, action: `MOULDING_ORDER_${action.action.toUpperCase()}`, entityType: "MouldingOrder", entityId: id, metadata: { orderNumber: order.orderNumber, status, stage } });
   return getMouldingOrder(id);
 }
@@ -331,6 +343,8 @@ export async function listMouldingOrders(query: unknown) {
 
 export type MouldingOrderView = Record<string, unknown> & {
   id: string; orderNumber: string; status: string; stage: string | null; notes: string; paymentTermsDays: number;
+  // D-120: the customer ledger.
+  ledgerAmount: string; inLedger: boolean; ledgerUpToDate: boolean; paymentsReceived: number;
   lines: Array<Record<string, unknown> & { lineNo: number; itemId: string | null; image: string | null }>;
 };
 
@@ -353,11 +367,50 @@ export async function getMouldingOrder(id: string): Promise<MouldingOrderView> {
     from erp_moulding_order_lines l left join erp_moulding_items i on i.id = l."itemId"
     where l."orderId" = ${id}::uuid order by l."lineNo"
   `.returnsRow({ id: T, lineNo: T, itemId: T, productName: T, color: T, size: T, unit: T, quantity: T, unitPrice: T, lineTotal: T, image: T, itemCode: T }).build());
+  // D-120: what the customer ledger carries for the order, and the payments made against it.
+  const [ledger] = await rows<{ amount: string; received: string }>(db.runtime(), db.raw.sql`
+    select coalesce((select sum(jl.debit - jl.credit) from erp_journal_entries je join erp_journal_lines jl on jl."entryId" = je.id
+        join erp_ledger_accounts la on la.id = jl."accountId"
+        where je."sourceType" = 'MouldingOrder' and je."sourceId" = ${id}::uuid and la."systemKey" = 'AR'), 0)::text as amount,
+      coalesce((select sum(amount) from erp_customer_receipts r where r.status = 'POSTED' and r."invoiceId" is null
+        and r."customerId"::text = ${order.customerId} and r."ledgerReference" = ${order.orderNumber}), 0)::text as received
+  `.returnsRow({ amount: T, received: T }).build());
+  const ledgerAmount = Number(ledger.amount);
   return {
     ...(order as Record<string, string>),
+    ledgerAmount: ledger.amount,
+    inLedger: ledgerAmount !== 0,
+    ledgerUpToDate: ledgerAmount !== 0 && Math.round(ledgerAmount * 100) === Math.round(Number(order.totalAmount) * 100),
+    paymentsReceived: Number(ledger.received),
     id: order.id, orderNumber: order.orderNumber, status: order.status, notes: order.notes,
     paymentTermsDays: Number(order.paymentTermsDays),
     stage: order.stage || null,
     lines: lines.map((line) => ({ ...line, lineNo: Number(line.lineNo), itemId: line.itemId || null, image: line.image || null })),
   };
+}
+
+/*
+ * Moulding invoice and the customer ledger (D-120): once the order is
+ * delivered, "Update customer ledger" puts its invoice into the customer
+ * ledger and the accounts (and brings them up to date after an edit);
+ * "remove" takes it out again, unless payments are recorded against it.
+ */
+export async function updateMouldingLedger(id: string, actorId: string, remove = false) {
+  const order = await getMouldingOrder(id);
+  if (!remove) {
+    if (order.status !== "CONFIRMED") throw new AppError("Confirm the order first.", { code: "MOULDING_ORDER_NOT_CONFIRMED", status: 409 });
+    if (order.stage !== "delivered") throw new AppError("The order goes into the customer ledger once it is delivered: set its stage to Delivered first.", { code: "MOULDING_ORDER_NOT_DELIVERED", status: 409 });
+    if (!(Number(order.totalAmount) > 0)) throw new AppError("This order has no amount: add rates before it goes into the customer ledger.", { code: "MOULDING_ORDER_NO_AMOUNT", status: 409 });
+  } else {
+    if (!order.inLedger) throw new AppError("This moulding invoice is not in the customer ledger.", { code: "MOULDING_ORDER_NOT_IN_LEDGER", status: 409 });
+    if (order.paymentsReceived > 0) throw new AppError("Payments are recorded against this moulding invoice: void them first.", { code: "MOULDING_ORDER_HAS_PAYMENTS", status: 409 });
+  }
+  await db.transaction(async (tx) => {
+    await rows(tx, db.raw.sql`select id::text as id from erp_moulding_orders where id = ${id}::uuid for update`.returnsRow({ id: T }).build());
+    const result = await syncMouldingOrderLedger(tx as never, id, actorId, remove);
+    if (result.changed) {
+      await recordAuditEvent({ actorId, action: remove ? "MOULDING_LEDGER_REMOVED" : "MOULDING_LEDGER_UPDATED", entityType: "MouldingOrder", entityId: id, metadata: { orderNumber: order.orderNumber } }, tx as never);
+    }
+  });
+  return getMouldingOrder(id);
 }

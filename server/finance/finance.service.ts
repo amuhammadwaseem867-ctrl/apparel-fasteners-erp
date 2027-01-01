@@ -611,7 +611,7 @@ async function insertReceipt(tx: Tx, input: Omit<ReceiptInput, "amount" | "idemp
       if (ledgerReference) {
         // D-113: against an invoice of the previous customer ledger: not above what it still owes.
         await rows(tx, db.raw.sql`select id::text as id from erp_customers where id = ${customerId}::uuid for update`.returnsRow({ id: "pg/text@1" }).build());
-        const owed = (await openDues(customerId)).filter((due) => due.kind === "OLD" && due.reference === ledgerReference)
+        const owed = (await openDues(customerId)).filter((due) => (due.kind === "OLD" || due.kind === "MOULDING") && due.reference === ledgerReference)
           .reduce((sum, due) => addMoney(sum, cash(due.outstanding)), "0.00");
         if (compareMoney(owed, "0") <= 0) throw new AppError(`Nothing is outstanding on ${ledgerReference} in the customer ledger.`, { code: "RECEIPT_NOTHING_OUTSTANDING", status: 409 });
         if (compareMoney(amount, owed) > 0) {
@@ -921,7 +921,7 @@ export async function listInvoices(filters: InvoiceQuery, today = new Date().toI
  * payment against an old invoice has over settle the oldest dues first.
  * customerId limits it to one customer.
  */
-export type OpenDue = { customerId: string; customerName: string; kind: "INVOICE" | "OPENING" | "OLD"; invoiceId: string; reference: string; date: string; dueDate: string; outstanding: string };
+export type OpenDue = { customerId: string; customerName: string; kind: "INVOICE" | "OPENING" | "OLD" | "MOULDING"; invoiceId: string; reference: string; date: string; dueDate: string; outstanding: string };
 
 export async function openDues(customerId = ""): Promise<OpenDue[]> {
   const dues = await rows<OpenDue>(db.runtime(), db.raw.sql`
@@ -936,6 +936,13 @@ export async function openDues(customerId = ""): Promise<OpenDue[]> {
     left join (select "invoiceId", sum(amount) as total from erp_customer_receipts where status = 'POSTED' group by "invoiceId") r on r."invoiceId" = i.id
     where i.status = 'ISSUED' and p.amount - coalesce(cn.total, 0) - coalesce(r.total, 0) > 0
       and (${customerId} = '' or i."customerId"::text = ${customerId})
+    union all
+    -- D-120: moulding invoices in the customer ledger, due after their payment terms.
+    select o."customerId"::text, c.name, 'MOULDING', o.id::text, o."orderNumber", o."orderDate",
+      to_char(o."orderDate"::date + o."paymentTermsDays", 'YYYY-MM-DD'), p.amount::text
+    from erp_moulding_orders o join erp_customers c on c.id = o."customerId"
+    join (select je."sourceId" as id, sum(jl.debit - jl.credit) as amount from erp_journal_entries je join erp_journal_lines jl on jl."entryId" = je.id join erp_ledger_accounts la on la.id = jl."accountId" where je."sourceType" = 'MouldingOrder' and la."systemKey" = 'AR' group by je."sourceId") p on p.id = o.id
+    where p.amount > 0 and (${customerId} = '' or o."customerId"::text = ${customerId})
     union all
     select c.id::text, c.name, 'OPENING', '', '', coalesce(c."openingBalanceDate", '1900-01-01'), coalesce(c."openingBalanceDate", '1900-01-01'), c."openingBalance"::text
     from erp_customers c where c."openingBalance" > 0 and (${customerId} = '' or c.id::text = ${customerId})
@@ -960,8 +967,8 @@ export async function openDues(customerId = ""): Promise<OpenDue[]> {
     for (const payment of paid.filter((row) => row.customerId === id)) {
       let left = cash(payment.amount);
       if (payment.reference) {
-        // Against an old ledger invoice: that invoice's lines first, oldest first.
-        for (const due of mine.filter((row) => row.kind === "OLD" && row.reference === payment.reference)) {
+        // Against an old ledger invoice or a moulding invoice (D-120), by its number: that invoice first, oldest first.
+        for (const due of mine.filter((row) => (row.kind === "OLD" || row.kind === "MOULDING") && row.reference === payment.reference)) {
           const take = compareMoney(left, due.outstanding) < 0 ? left : cash(due.outstanding);
           due.outstanding = subtractMoney(cash(due.outstanding), take);
           left = subtractMoney(left, take);

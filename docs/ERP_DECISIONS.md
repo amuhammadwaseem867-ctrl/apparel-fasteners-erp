@@ -2682,3 +2682,27 @@ navigation.
 - Done on live (2027-01-01): the 11 Trimco invoices archived (Trimco is
   not an ERP customer: name and NTN as in the sheet); a second dry run
   found them all. Route removed, token disabled.
+
+
+## D-120 Moulding invoices into the customer ledger: Order delivered, Update to ledger (2027-01-01)
+
+- Owner: "injection moulding invoices customer k ledger me bhi update
+  karna hai ... deliver hony k bad is py aik option add karo update to
+  ledger" and "sirf do buttons add kardo direct order delivered and dosra
+  update to ledger aur jab update to ledger click karen to ye automatically
+  us ledger me post ho jaye".
+- A moulding order has two buttons: Order delivered (sales:approve):
+  confirmed, if still a draft, and at the Delivered stage in one step; then
+  Update to ledger (finance:approve): its invoice is posted to the customer
+  ledger and the accounts at once (Dr Accounts receivable total / Cr Sales
+  before tax, Cr Output tax, on the order date; journal source
+  MouldingOrder). After an edit the page says the ledger is out of date and
+  the button ("Update to ledger (changed)") reverses the old posting and
+  posts the new amounts. No database change.
+- In the ledger it is a "Moulding sales tax invoice" / "Moulding invoice"
+  row (link to the order; Edit and Delete = take it out of the ledger, not
+  when payments are recorded against it). It counts in the customer's
+  balance, Customer balances (due after its payment terms) and the
+  dashboard's receivables, and it is listed in Receive payment (marked
+  moulding), paid against by its number like an old ledger invoice (D-113).
+  Cancelling an order takes it out of the ledger (not when paid against).

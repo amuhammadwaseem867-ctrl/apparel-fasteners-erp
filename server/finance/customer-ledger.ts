@@ -50,6 +50,18 @@ export async function ledgerItems(runner: Runner, customerIds: string[]) {
     -- An invoice whose posting was reversed out of the ledger carries nothing: no empty row.
     where i.status = 'ISSUED' and p.amount <> 0
     union all
+    -- D-120: a delivered moulding order's invoice, once "Update to ledger" has posted it.
+    select o."customerId"::text, 'MOULDING', o."orderDate", o."orderNumber",
+      case when o."invoiceType" = 'SALES_TAX' then 'Moulding sales tax invoice' else 'Moulding invoice' end, p.amount::text, '0',
+      o."createdAt"::text, o.id::text, '', ''
+    from erp_moulding_orders o join ids on ids.id = o."customerId"
+    join (
+      select je."sourceId" as id, sum(jl.debit - jl.credit) as amount
+      from erp_journal_entries je join erp_journal_lines jl on jl."entryId" = je.id join erp_ledger_accounts la on la.id = jl."accountId"
+      where je."sourceType" = 'MouldingOrder' and la."systemKey" = 'AR' group by je."sourceId"
+    ) p on p.id = o.id
+    where p.amount <> 0
+    union all
     select n."customerId"::text, 'CREDIT_NOTE', n."creditDate", n."creditNumber", 'Credit note', '0', n."totalAmount"::text,
       n."createdAt"::text, n.id::text, '', coalesce(i."invoiceNumber", '')
     from erp_credit_notes n join ids on ids.id = n."customerId" left join erp_invoices i on i.id = n."invoiceId"

@@ -93,3 +93,49 @@ test("moulding orders: INJ numbers, totals with GST, draft-only edits, confirm, 
   await expectCode(createMouldingOrder(sheet([{ productName: "X", unit: "Pcs", quantity: 1 }], { deliveryDate: "2026-12-01" }), actor), "ZOD");
   assert.deepEqual(await zipperCounts(), before, "no zipper order, invoice, product or stock row");
 });
+
+test("D-120: Order delivered, then Update to ledger posts the moulding invoice to the customer ledger", async () => {
+  const { updateMouldingLedger } = await import("../../server/moulding/moulding.service.ts");
+  const { getCustomerLedger, getCustomerAccount, openOldInvoices } = await import("../../server/finance/customer-account.service.ts");
+  const { recordReceiptBatch, getReceivables } = await import("../../server/finance/finance.service.ts");
+  const { receiptBatchSchema } = await import("../../server/finance/finance.validation.ts");
+  const [admin] = await db.runtime().query(db.raw.sql`select id::text as id from erp_users order by "createdAt" limit 1`.returnsRow({ id: "pg/text@1" }).build());
+  const customer = await createCustomer({ code: `ML-${run}`, name: `Moulding ledger ${run}` }, actor);
+  const sheet = (quantity) => ({ customerId: customer.id, customerPo: "PO-L", orderDate: "2026-12-10", invoiceType: "SALES_TAX", paymentTermsDays: 30,
+    lines: [{ productName: "Wax tagstring", unit: "Pcs", quantity, unitPrice: 2 }] });
+  const order = await createMouldingOrder(sheet(10000), actor);
+  await expectCode(updateMouldingLedger(order.id, admin.id), "MOULDING_ORDER_NOT_CONFIRMED");
+
+  const delivered = await changeMouldingOrder(order.id, { action: "deliver" }, actor);
+  assert.deepEqual([delivered.status, delivered.stage, delivered.inLedger], ["CONFIRMED", "delivered", false], "a draft is confirmed and delivered in one step");
+  const posted = await updateMouldingLedger(order.id, admin.id);
+  assert.deepEqual([posted.inLedger, posted.ledgerUpToDate, Number(posted.ledgerAmount)], [true, true, 23600], "20,000 + 18% GST");
+  assert.equal((await updateMouldingLedger(order.id, admin.id)).ledgerAmount, posted.ledgerAmount, "pressing it again changes nothing");
+
+  const ledger = await getCustomerLedger(customer.id);
+  assert.deepEqual(ledger.rows.map((row) => [row.kind, row.reference, row.debit, row.balance]), [["MOULDING", order.orderNumber, "23600.00", "23600.00"]]);
+  assert.equal((await getCustomerAccount(customer.id)).summary.balance, "23600.00");
+  assert.equal((await getReceivables()).customers.find((row) => row.customerId === customer.id).total, "23600.00", "in Customer balances");
+  assert.deepEqual((await openOldInvoices(customer.id)).map((row) => [row.reference, row.outstanding, row.moulding]), [[order.orderNumber, "23600.00", true]], "in Receive payment's list");
+
+  // Edited: the ledger keeps its amount until Update to ledger again.
+  const edited = await updateMouldingOrder(order.id, sheet(12000), actor);
+  assert.deepEqual([edited.ledgerUpToDate, Number(edited.ledgerAmount), Number(edited.totalAmount)], [false, 23600, 28320]);
+  const again = await updateMouldingLedger(order.id, admin.id);
+  assert.deepEqual([again.ledgerUpToDate, Number(again.ledgerAmount)], [true, 28320]);
+
+  // A payment against it (by its number); then it cannot be cancelled or taken out.
+  await recordReceiptBatch(receiptBatchSchema.parse({ customerId: customer.id, receiptDate: "2026-12-20", method: "CASH", amount: 10000, idempotencyKey: randomUUID(),
+    allocations: [{ ledgerReference: order.orderNumber, amount: 10000 }] }), admin.id);
+  assert.equal((await getCustomerAccount(customer.id)).summary.balance, "18320.00");
+  await expectCode(updateMouldingLedger(order.id, admin.id, true), "MOULDING_ORDER_HAS_PAYMENTS");
+  await expectCode(changeMouldingOrder(order.id, { action: "cancel", reason: "test cancel" }, actor), "MOULDING_ORDER_HAS_PAYMENTS");
+
+  // Another order, taken out again and cancelled: the ledger follows.
+  const second = await createMouldingOrder(sheet(1000), actor);
+  await changeMouldingOrder(second.id, { action: "deliver" }, actor);
+  await updateMouldingLedger(second.id, admin.id);
+  const cancelled = await changeMouldingOrder(second.id, { action: "cancel", reason: "customer cancelled" }, actor);
+  assert.deepEqual([cancelled.status, cancelled.inLedger], ["CANCELLED", false], "a cancelled order leaves the ledger");
+  assert.equal((await getCustomerAccount(customer.id)).summary.balance, "18320.00");
+});
