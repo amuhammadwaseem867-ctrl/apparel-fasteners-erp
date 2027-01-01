@@ -169,3 +169,34 @@ test("D-118: an archived invoice's order sheet material, chain and tape rolls in
   assert.ok(section.items.some((item) => item.key === "tape") && section.items.some((item) => item.key === "brass"));
   assert.deepEqual(result.skipped.map((line) => line.productName), ["Courier charges"], "a line with no rates is listed apart");
 });
+
+test("D-119: the sales tax summary lists the month's sales tax invoices, ERP and archive, with totals", async () => {
+  const ExcelJS = (await import("exceljs")).default;
+  const { getSalesTaxSummary, salesTaxSummaryWorkbook } = await import("../../server/finance/sales-tax-summary.ts");
+  const [admin] = await db.runtime().query(db.raw.sql`select id::text as id from erp_users order by "createdAt" limit 1`.returnsRow({ id: "pg/text@1" }).build());
+  const run = Date.now().toString(36).toUpperCase();
+  const month = "2031-03";
+  const before = await getSalesTaxSummary(month);
+  await importArchivedInvoices({ invoices: [
+    { number: `AF-S${run}`, kind: "SALES_TAX", date: `${month}-10`, customerName: "Tax Co", customerNtn: "1234567-8", subtotal: 1000, taxTotal: 180, totalAmount: 1180,
+      lines: [{ description: "Tag String", unit: "Pcs", quantity: 500, rate: 2, amount: 1000 }] },
+    { number: `AF-P${run}`, kind: "PROFORMA", date: `${month}-11`, customerName: "Tax Co", subtotal: 500, taxTotal: 0, totalAmount: 500,
+      lines: [{ description: "Tag String", unit: "Pcs", quantity: 250, rate: 2, amount: 500 }] },
+    { number: `AF-N${run}`, kind: "SALES_TAX", date: "2031-04-01", customerName: "Tax Co", subtotal: 700, taxTotal: 126, totalAmount: 826,
+      lines: [{ description: "Tag String", unit: "Pcs", quantity: 350, rate: 2, amount: 700 }] },
+  ] }, admin.id);
+  const after = await getSalesTaxSummary(month);
+  const mine = after.rows.find((row) => row.number === `AF-S${run}`);
+  assert.deepEqual([mine.company, mine.ntn, mine.description, mine.quantity, mine.amount, mine.tax, mine.total], ["Tax Co", "1234567-8", "Tag String", 500, 1000, 180, 1180]);
+  assert.ok(!after.rows.some((row) => row.number === `AF-P${run}` || row.number === `AF-N${run}`), "a proforma and another month are left out");
+  assert.equal(Math.round((after.totals.tax - before.totals.tax) * 100) / 100, 180);
+  await assert.rejects(() => getSalesTaxSummary("2031-13"), (error) => error.code === "VALIDATION_FAILED");
+
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load((await salesTaxSummaryWorkbook(month)).buffer);
+  const sheet = book.worksheets[0];
+  assert.equal(sheet.name, "Mar 2031");
+  assert.deepEqual(sheet.getRow(1).values.slice(1, 4), ["Sr No", "Order No", "Company Name"]);
+  assert.equal(sheet.getRow(sheet.rowCount).getCell(1).value, "Total");
+  assert.equal(sheet.getRow(sheet.rowCount).getCell(9).value.result, after.totals.tax);
+});

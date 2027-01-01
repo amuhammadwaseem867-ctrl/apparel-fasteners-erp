@@ -41,6 +41,7 @@ export const NAV_GROUPS = [
           { label: "Payments received", href: "/finance/payments" },
           { label: "Customer balances", href: "/finance/receivables" },
           { label: "Customer ledgers", href: "/sales/customers" },
+          { label: "Sales tax summary", href: "/finance/sales-tax" },
         ],
       },
     ],

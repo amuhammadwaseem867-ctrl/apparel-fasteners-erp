@@ -2657,3 +2657,25 @@ navigation.
   calculates only); lines with no costing rates are named under it (not
   printed). "Order sheet" on each archive row of the Invoices list and on
   the archived invoice's print page.
+
+
+## D-119 Sales tax summary (2027-01-01)
+
+- Owner: "add sales tax summary in the erp" (Sales_Tax_Summary_Nov_26.xlsx);
+  asked how: "Khud bane + Trimco add", and the Trimco invoices are AF7's
+  own ("Isi company (AF7) ki").
+- 1. Invoices → Sales tax summary (finance:view): pick a month; every sales
+  tax invoice of it, worked out from the ERP: confirmed ERP sales tax
+  invoices, the archive's sales tax invoices (zipper, INJ-… moulding and
+  the Trimco AF-5xxx ones) and confirmed sales tax moulding orders.
+  Proformas, non sales tax and cancelled ones are left out. Columns as the
+  owner's sheet: Sr No, Order No, Company, Date, Description, NTN, Qty,
+  Amount without GST, 18% GST, Amount with GST, and the Total. Download
+  Excel gives the owner's sheet (one sheet named for the month).
+- The 11 Trimco invoices of November 2026 (AF-5077 … AF-5104, tag string and
+  ONBD seal, 8,801,429 + GST 1,584,257.22) had no invoice file: they were
+  added to the Invoices list (archive) from the sheet, dates read as
+  November (the sheet's day-month dates had been read month-day), GST 18%.
+  No costing was saved for them. The sheet's AF-26-… invoices were already
+  in the ERP; where the sheet's amount differs (AF-26-1173: 29,375 in the
+  sheet, 29,610 on the invoice) the ERP shows the invoice's.
