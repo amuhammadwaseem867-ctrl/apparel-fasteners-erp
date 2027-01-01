@@ -2679,3 +2679,6 @@ navigation.
   No costing was saved for them. The sheet's AF-26-… invoices were already
   in the ERP; where the sheet's amount differs (AF-26-1173: 29,375 in the
   sheet, 29,610 on the invoice) the ERP shows the invoice's.
+- Done on live (2027-01-01): the 11 Trimco invoices archived (Trimco is
+  not an ERP customer: name and NTN as in the sheet); a second dry run
+  found them all. Route removed, token disabled.
